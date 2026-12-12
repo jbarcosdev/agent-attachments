@@ -6,7 +6,7 @@ This page is for whoever adds `agent-attachments` to an agent or a backend, a pe
 
 It turns the bytes of a file into Markdown or plain text. It does **not** receive uploads, store files, split text into chunks, create embeddings, call a model or decide what goes into the prompt. Your backend does those.
 
-Requirements: Node 22.13 or newer. Install it with `npm install agent-attachments` or `yarn add agent-attachments`.
+Requirements: Node 24 or newer. Install it with `npm install agent-attachments` or `yarn add agent-attachments`.
 
 ## Tell your coding agent where this is
 

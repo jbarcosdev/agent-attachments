@@ -10,7 +10,7 @@ It reads bytes and returns text. It does not store files, call a model or use th
 npm install agent-attachments
 ```
 
-or `yarn add agent-attachments`. Requires Node 22.13 or later. TypeScript types are included.
+or `yarn add agent-attachments`. Requires Node 24 or later. TypeScript types are included.
 
 ## Read a file
 
