@@ -47,6 +47,7 @@ test('reads slides in order with their notes', async () => {
 
     const limited = await extract({ data }, { maxPages: 1 })
     assert.equal(limited.warnings.length, 1)
+    assert.equal(limited.truncated, true)
 })
 
 const workbook = (sheet: string) => zip({

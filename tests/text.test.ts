@@ -40,3 +40,13 @@ test('rejects what it cannot read', async () => {
     await assert.rejects(extract({ data: Buffer.from('   ') }), { code: AttachmentErrorCode.NO_TEXT })
     await assert.rejects(extract({ data: Buffer.from('abcdef') }, { maxBytes: 3 }), { code: AttachmentErrorCode.TOO_LARGE })
 })
+
+test('does not take a text that mentions the pdf header as a pdf', async () => {
+    const result = await extract({ name: 'notas.md', data: Buffer.from('El archivo empieza con %PDF-1.7') })
+
+    assert.equal(result.format, AttachmentFormat.MARKDOWN)
+})
+
+test('rejects limits that are not positive numbers', async () => {
+    await assert.rejects(extract({ data: Buffer.from('a') }, { timeoutMs: Infinity }), /timeoutMs/)
+})

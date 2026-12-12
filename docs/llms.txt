@@ -1,0 +1,9 @@
+# agent-attachments
+
+> Turns files attached to AI agents and LLM apps (PDF, docx, xlsx, pptx, HTML, CSV, JSON, text) into Markdown or plain text, with no runtime dependencies. It reads bytes and returns text: it does not store files, call a model or use the network.
+
+Start with the integration guide, then read only the pages you need. All pages are in this folder.
+
+- [Integration guide](integration-guide.md): the steps to add it to an agent, prompt wrapping and the security checklist
+- [API reference](reference.md): every export, option, default limit and error code
+- [Formats](formats.md): what each format produces, what it leaves out and what is not supported

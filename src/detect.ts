@@ -33,7 +33,12 @@ const BY_MIME_TYPE: Record<string, AttachmentFormat> = {
 
 export const isZip = (data: Uint8Array): boolean => data[0] === 0x50 && data[1] === 0x4b && data[2] === 0x03 && data[3] === 0x04
 
-export const isPdf = (data: Uint8Array): boolean => Buffer.from(data.subarray(0, PDF_HEADER_WINDOW)).includes('%PDF-')
+export function isPdf ({ data, name, mimeType }: AttachmentInput): boolean {
+    const header = Buffer.from(data.subarray(0, PDF_HEADER_WINDOW)).indexOf('%PDF-')
+    if (header <= 0) return header === 0
+
+    return extname(name ?? '').toLowerCase() === '.pdf' || mimeType === 'application/pdf'
+}
 
 export function assertNotBinary (data: Uint8Array): void {
     const found = BINARY_SIGNATURES.find(({ bytes }) => bytes.every((byte, index) => data[index] === byte))

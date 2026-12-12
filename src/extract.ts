@@ -13,7 +13,7 @@ import { Zip } from './zip.js'
 function extractOffice (data: Uint8Array, limits: Required<ExtractOptions>): Extraction {
     const zip = new Zip(data, limits.maxUncompressedBytes)
     const output = new Output(limits.maxChars)
-    const done = (format: AttachmentFormat, details: { pages?: number; warnings: string[] }): Extraction => ({ format, content: output.toString(), truncated: output.truncated, ...details })
+    const done = (format: AttachmentFormat, details: { pages?: number; warnings: string[] }): Extraction => ({ format, content: output.toString(), truncated: output.truncated || (details.pages ?? 0) > limits.maxPages, ...details })
 
     if (zip.has('word/document.xml')) {
         extractDocx(zip, output)
@@ -36,7 +36,7 @@ export async function extract (input: AttachmentInput, options?: ExtractOptions)
     if (data.byteLength > limits.maxBytes) throw new AttachmentError(AttachmentErrorCode.TOO_LARGE, `The file is larger than ${limits.maxBytes} bytes`)
 
     if (isZip(data)) return extractOffice(data, limits)
-    if (isPdf(data)) return extractPdf(data, options)
+    if (isPdf(input)) return extractPdf(data, options)
 
     assertNotBinary(data)
 

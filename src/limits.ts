@@ -14,7 +14,7 @@ export function resolveLimits (options: ExtractOptions = {}): Required<ExtractOp
     for (const key of Object.keys(limits) as (keyof ExtractOptions)[]) {
         const value = options[key]
         if (value === undefined) continue
-        if (!(value > 0)) throw new Error(`${key} must be a positive number`)
+        if (!Number.isFinite(value) || value <= 0) throw new Error(`${key} must be a positive number`)
         limits[key] = value
     }
 
