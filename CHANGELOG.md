@@ -2,6 +2,12 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.1
+
+### Changed
+
+- Published from GitHub Actions with npm provenance. The code is the same as in 0.1.0.
+
 ## 0.1.0
 
 ### Added
