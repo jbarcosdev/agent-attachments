@@ -24,7 +24,9 @@ function absolute (href: string, baseUrl?: string): string | undefined {
 export function htmlToText (html: string, baseUrl?: string): string {
     let text = stripBlocks(html, '<!--', '-->', '-->', false)
     for (const tag of REMOVED_ELEMENTS) text = stripBlocks(text, `<${tag}`, `</${tag}`, '>', true)
-    text = text.slice(0, text.lastIndexOf('>') + 1).replace(/<[!?][^>]*>/g, '').replace(/[\u0001-\u0003]/g, '').replace(/\s+/g, ' ')
+    const end = text.lastIndexOf('>') + 1
+    const tail = text.slice(end).replace(/<[a-zA-Z\/!?][\s\S]*$/, '')
+    text = `${text.slice(0, end).replace(/<[!?][^>]*>/g, '')}${tail}`.replace(/[\u0001-\u0003]/g, '').replace(/\s+/g, ' ')
 
     const links: Array<string | undefined> = []
     let cells = 0

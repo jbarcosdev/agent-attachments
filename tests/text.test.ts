@@ -8,7 +8,7 @@ test('reads text, markdown, csv and json as they are', async () => {
     for (const [name, format] of cases) {
         const result = await extract({ name, data: Buffer.from('uno,dos\r\ntres,año') })
         assert.equal(result.format, format)
-        assert.equal(result.content, 'uno,dos\ntres,año')
+        assert.equal(result.content, 'uno,dos\r\ntres,año')
     }
 })
 
@@ -50,4 +50,37 @@ test('does not take a text that mentions the pdf header as a pdf', async () => {
 
 test('rejects limits that are not positive numbers', async () => {
     await assert.rejects(extract({ data: Buffer.from('a') }, { timeoutMs: Infinity }), /timeoutMs/)
+})
+
+test('returns plain formats exactly as they are written', async () => {
+    const text = '  \n{"a": 1,}\r\n\r\n'
+    const result = await extract({ name: 'a.json', data: Buffer.from(text) })
+
+    assert.equal(result.content, text)
+    assert.equal(result.format, AttachmentFormat.JSON)
+    await assert.rejects(extract({ name: 'a.txt', data: Buffer.alloc(0) }), { code: AttachmentErrorCode.NO_TEXT })
+})
+
+test('keeps the text after the last tag and reads html without tags', async () => {
+    const read = async (html: string) => (await extractHtml(Buffer.from(html))).content
+
+    assert.equal(await read('<p>uno</p> dos'), 'uno\n\ndos')
+    assert.equal(await read('solo texto, 2 < 3 &amp; listo'), 'solo texto, 2 < 3 & listo')
+    assert.equal(await read('<b>fin</b> resto <div class="x'), 'fin resto')
+})
+
+test('stays linear with many unclosed tags', async () => {
+    const hostile = ['<a ', '<div', '<!', '<?', '</', '<!--', '<script ', '<a href="', '<', '<td']
+    const started = Date.now()
+
+    for (const piece of hostile) {
+        for (const suffix of ['', '>']) {
+            const data = Buffer.from(`<p>ok</p>${piece.repeat(100_000)}${suffix}`)
+            const result = await extractHtml(data)
+
+            assert.ok(result.content.startsWith('ok'), piece)
+        }
+    }
+
+    assert.ok(Date.now() - started < 5000)
 })

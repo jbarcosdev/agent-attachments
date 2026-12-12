@@ -1,4 +1,4 @@
-export { extract, extractCsv, extractDocx, extractHtml, extractJson, extractMarkdown, extractPdf, extractPptx, extractText, extractXlsx } from './extract.js'
+export { extract, extractDocx, extractHtml, extractPdf, extractPptx, extractXlsx } from './extract.js'
 export { AttachmentError, AttachmentErrorCode } from './errors.js'
 export { DEFAULT_LIMITS } from './limits.js'
 export { AttachmentFormat } from './types.js'

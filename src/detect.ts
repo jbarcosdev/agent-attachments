@@ -52,5 +52,5 @@ export function assertNotBinary (data: Uint8Array): void {
 export function textFormat ({ name, mimeType }: AttachmentInput, text: string): AttachmentFormat {
     return BY_EXTENSION[extname(name ?? '').toLowerCase()]
         ?? BY_MIME_TYPE[mimeType?.split(';')[0].trim().toLowerCase() ?? '']
-        ?? (/^<(!doctype html|html)[\s>]/i.test(text) ? AttachmentFormat.HTML : AttachmentFormat.TEXT)
+        ?? (/^\s*<(!doctype html|html)[\s>]/i.test(text) ? AttachmentFormat.HTML : AttachmentFormat.TEXT)
 }

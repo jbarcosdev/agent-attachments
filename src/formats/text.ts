@@ -13,7 +13,7 @@ export function decodeText (data: Uint8Array): string {
         text = new TextDecoder('windows-1252').decode(data)
     }
 
-    return text.replace(/\r\n?/g, '\n').trim()
+    return text
 }
 
 export function assertReadable (text: string, isHtml: boolean): void {

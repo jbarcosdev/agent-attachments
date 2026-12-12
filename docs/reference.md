@@ -6,7 +6,7 @@ Everything is imported from `agent-attachments`.
 
 | Values | Types |
 | --- | --- |
-| `extract`, `extractText`, `extractMarkdown`, `extractCsv`, `extractJson`, `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx`, `extractPdf`, `AttachmentError`, `AttachmentErrorCode`, `AttachmentFormat`, `DEFAULT_LIMITS` | `AttachmentInput`, `ExtractOptions`, `Extraction` |
+| `extract`, `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx`, `extractPdf`, `AttachmentError`, `AttachmentErrorCode`, `AttachmentFormat`, `DEFAULT_LIMITS` | `AttachmentInput`, `ExtractOptions`, `Extraction` |
 
 ## extract
 
@@ -87,7 +87,7 @@ A file that cannot be read throws `AttachmentError`, with `code` and an English 
 
 Invalid arguments (`data` that is not a `Uint8Array`, a wrong limit) throw a plain `Error`.
 
-## One function per format
+## One function per converted format
 
 ```
 (data: Uint8Array, options?: ExtractOptions) => Promise<Extraction>
@@ -95,17 +95,13 @@ Invalid arguments (`data` that is not a `Uint8Array`, a wrong limit) throw a pla
 
 | Function | `format` of the result | Throws `UNSUPPORTED` for |
 | --- | --- | --- |
-| `extractText` | `text` | zip, PDF, images, old Office files and binaries |
-| `extractMarkdown` | `markdown` | the same |
-| `extractCsv` | `csv` | the same |
-| `extractJson` | `json` | the same. Text that is not valid JSON throws `CORRUPT` |
 | `extractHtml` | `html` | zip, PDF, images, old Office files and binaries without any tag |
 | `extractDocx` | `docx` | anything that is not a docx |
 | `extractPptx` | `pptx` | anything that is not a pptx |
 | `extractXlsx` | `xlsx` | anything that is not an xlsx |
 | `extractPdf` | `pdf` | anything without a PDF header |
 
-Text formats do not check the syntax of what they read, except `extractJson`. `extract` detects the format and reads a `.json` file even when it is not valid JSON.
+Text, Markdown, CSV and JSON need no conversion: read them with `extract`, which reports their `format`. Their `content` is the decoded text, cut at `maxChars`, with no trimming, no change of line endings and no syntax check.
 
 ```ts
 import { readFile } from 'node:fs/promises'

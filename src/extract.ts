@@ -12,8 +12,6 @@ import { Zip } from './zip.js'
 
 type OfficeFormat = AttachmentFormat.DOCX | AttachmentFormat.PPTX | AttachmentFormat.XLSX
 
-type TextFormat = AttachmentFormat.TEXT | AttachmentFormat.MARKDOWN | AttachmentFormat.CSV | AttachmentFormat.JSON | AttachmentFormat.HTML
-
 const OFFICE_PARTS: Record<OfficeFormat, string> = {
     [AttachmentFormat.DOCX]: 'word/document.xml',
     [AttachmentFormat.PPTX]: 'ppt/presentation.xml',
@@ -45,21 +43,14 @@ function officeExtraction (zip: Zip, format: OfficeFormat, limits: Limits): Extr
     return { format, content: output.toString(), truncated: output.truncated || (details.pages ?? 0) > limits.maxPages, ...details }
 }
 
-function textExtraction (text: string, format: TextFormat, limits: Limits, baseUrl?: string): Extraction {
+function textExtraction (text: string, format: AttachmentFormat, limits: Limits, baseUrl?: string): Extraction {
     assertReadable(text, format === AttachmentFormat.HTML)
 
     const output = new Output(limits.maxChars)
-    output.push(format === AttachmentFormat.HTML ? htmlToText(text, baseUrl) : text)
+    const content = format === AttachmentFormat.HTML ? htmlToText(text, baseUrl) : text
 
-    if (!output.toString()) throw new AttachmentError(AttachmentErrorCode.NO_TEXT, 'The file has no text')
-
-    if (format === AttachmentFormat.JSON) {
-        try {
-            JSON.parse(text)
-        } catch {
-            throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The file is not valid JSON')
-        }
-    }
+    if (!content.trim()) throw new AttachmentError(AttachmentErrorCode.NO_TEXT, 'The file has no text')
+    output.push(content)
 
     return { format, content: output.toString(), truncated: output.truncated, warnings: [] }
 }
@@ -78,33 +69,13 @@ function extractOffice (data: Uint8Array, format: OfficeFormat, options?: Extrac
     return officeExtraction(zip, format, limits)
 }
 
-function extractPlain (data: Uint8Array, format: TextFormat, options?: ExtractOptions): Extraction {
+export async function extractHtml (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
     const limits = open(data, options)
 
-    if (isZip(data) || startsAsPdf(data)) throw unsupported(format)
+    if (isZip(data) || startsAsPdf(data)) throw unsupported(AttachmentFormat.HTML)
     assertNotBinary(data)
 
-    return textExtraction(decodeText(data), format, limits, options?.baseUrl)
-}
-
-export async function extractText (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
-    return extractPlain(data, AttachmentFormat.TEXT, options)
-}
-
-export async function extractMarkdown (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
-    return extractPlain(data, AttachmentFormat.MARKDOWN, options)
-}
-
-export async function extractCsv (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
-    return extractPlain(data, AttachmentFormat.CSV, options)
-}
-
-export async function extractJson (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
-    return extractPlain(data, AttachmentFormat.JSON, options)
-}
-
-export async function extractHtml (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
-    return extractPlain(data, AttachmentFormat.HTML, options)
+    return textExtraction(decodeText(data), AttachmentFormat.HTML, limits, options?.baseUrl)
 }
 
 export async function extractDocx (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
@@ -143,9 +114,5 @@ export async function extract (input: AttachmentInput, options?: ExtractOptions)
     assertNotBinary(data)
 
     const text = decodeText(data)
-    const format = textFormat(input, text) as TextFormat
-
-    if (format !== AttachmentFormat.JSON) return textExtraction(text, format, limits, options?.baseUrl)
-
-    return { ...textExtraction(text, AttachmentFormat.TEXT, limits), format }
+    return textExtraction(text, textFormat(input, text), limits, options?.baseUrl)
 }

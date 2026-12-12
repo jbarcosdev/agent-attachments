@@ -2,11 +2,11 @@
 
 ## Text, Markdown, CSV and JSON
 
-Returned as they are, with line endings normalized to `\n` and surrounding spaces removed. UTF-8, UTF-16 with a byte order mark, and Windows-1252 when the bytes are not valid UTF-8. CSV is not turned into a table and JSON is not validated.
+Returned exactly as written: the bytes are only decoded and cut at `maxChars`. Line endings and surrounding spaces are kept. UTF-8, UTF-16 with a byte order mark, and Windows-1252 when the bytes are not valid UTF-8. CSV is not turned into a table and JSON is not validated. An empty file, or one with only spaces, throws `NO_TEXT`.
 
 ## HTML
 
-Readable text, see `extractHtml` in the [reference](reference.md). Line breaks inside `pre` are not kept. Text after the last tag of the file is not read.
+Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped.
 
 ## Word (docx)
 

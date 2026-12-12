@@ -29,7 +29,7 @@ The same call reads every supported format. `data` is a `Buffer` or a `Uint8Arra
 
 ## When you already know the format
 
-There is one function for each format, with the same signature: `extractText`, `extractMarkdown`, `extractCsv`, `extractJson`, `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx` and `extractPdf`. They take the bytes and the same options as `extract`, and throw when the file is not of that format.
+The formats that need a conversion have their own function, with the same signature: `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx` and `extractPdf`. They take the bytes and the same options as `extract`, and throw when the file is not of that format.
 
 ```ts
 import { extractHtml } from 'agent-attachments'
@@ -71,7 +71,7 @@ console.log(truncated, content)
 
 | Format | Result |
 | --- | --- |
-| Text, Markdown, CSV, JSON | The text as it is |
+| Text, Markdown, CSV, JSON | The text exactly as written, only decoded |
 | HTML | Readable text with headings, lists, links and separated table cells |
 | Word (`docx`) | Headings, lists, tables and links |
 | PowerPoint (`pptx`) | One section per slide, with tables and speaker notes |
