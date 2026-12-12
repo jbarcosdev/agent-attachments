@@ -4,6 +4,8 @@ import { removeHidden } from './hidden-html.js'
 
 const REMOVED_ELEMENTS = ['script', 'style', 'noscript', 'svg', 'head', 'template', 'iframe', 'object', 'canvas']
 
+const STYLESHEET = /<style\b|\brel\s*=\s*["']?stylesheet/i
+
 const LINE = '\u0001'
 const PARAGRAPH = '\u0002'
 const BREAK = '\u0003'
@@ -22,7 +24,7 @@ function absolute (href: string, baseUrl?: string): string | undefined {
     }
 }
 
-export function htmlToText (html: string, baseUrl?: string, maxChars = Infinity): string {
+export function htmlToText (html: string, baseUrl?: string, maxChars = Infinity): { text: string; hidden: boolean } {
     let text = stripBlocks(html, '<!--', '-->', '-->', false)
     for (const tag of REMOVED_ELEMENTS) text = stripBlocks(text, `<${tag}`, `</${tag}`, '>', true)
     const end = text.lastIndexOf('>') + 1
@@ -32,8 +34,9 @@ export function htmlToText (html: string, baseUrl?: string, maxChars = Infinity)
     const links: Array<string | undefined> = []
     let cells = 0
     let linkChars = maxChars
+    const visible = removeHidden(text, STYLESHEET.test(html))
 
-    text = removeHidden(text).replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g, (match, slash: string, rawName: string, attributes: string) => {
+    text = visible.html.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g, (match, slash: string, rawName: string, attributes: string) => {
         const name = rawName.toLowerCase()
 
         if (name === 'a') {
@@ -58,11 +61,13 @@ export function htmlToText (html: string, baseUrl?: string, maxChars = Infinity)
         return ''
     })
 
-    return decodeEntities(text.replace(/[\u0001-\u0003 ]+/g, run => {
+    const converted = decodeEntities(text.replace(/[\u0001-\u0003 ]+/g, run => {
         if (run.includes(PARAGRAPH)) return '\n\n'
         const lines = Math.max(run.split(BREAK).length - 1, run.includes(LINE) ? 1 : 0)
         return lines ? '\n'.repeat(Math.min(lines, 2)) : ' '
     }))
         .replace(/ {2,}/g, ' ')
         .trim()
+
+    return { text: converted, hidden: visible.hidden }
 }

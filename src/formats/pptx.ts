@@ -3,35 +3,66 @@ import { markdownTable, type Output } from '../limits.js'
 import type { Zip } from '../zip.js'
 import { relationshipsOf } from './relationships.js'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
+import { isWhiteFill, whiteBackgroundOf } from './pptx-background.js'
 
 const PRESENTATION = 'ppt/presentation.xml'
 const ON_VALUES = new Set(['1', 'true'])
 const OFF_VALUES = new Set(['0', 'false'])
+const TINY_SIZE = 200
+
+interface Surroundings {
+    output: Output
+    level: number
+    listStyle?: XmlNode
+    isPlainWhite: () => boolean
+}
 
 const isHiddenShape = (node: XmlNode): boolean => node.children.some(entry => entry.name.startsWith('nv') && ON_VALUES.has(child(entry, 'cNvPr')?.attributes.hidden ?? ''))
 
-function inline (node: XmlNode): string {
+function isUnseen (run: XmlNode, around: Surroundings): boolean {
+    const own = child(run, 'rPr')
+    const layers = [own, child(child(around.listStyle, `lvl${around.level + 1}pPr`), 'defRPr')]
+    const size = layers.map(layer => layer?.attributes.sz).find(value => value !== undefined)
+
+    if (size !== undefined && Number(size) <= TINY_SIZE) return true
+
+    const fill = layers.map(layer => child(layer, 'solidFill')).find(value => value !== undefined)
+
+    return isWhiteFill(fill) && !child(own, 'highlight') && around.isPlainWhite()
+}
+
+function inline (node: XmlNode, around: Surroundings): string {
     if (node.name === 'Fallback' || (node.name === 'fld' && node.attributes.type === 'slidenum')) return ''
     if (node.name === 't') return textOf(node)
     if (node.name === 'br') return '\n'
 
-    return node.children.map(inline).join('')
+    const text = node.children.map(entry => inline(entry, around)).join('')
+
+    if ((node.name === 'r' || node.name === 'fld') && text.trim() && isUnseen(node, around)) {
+        around.output.hidden = true
+        return ''
+    }
+
+    return text
 }
 
-function blocks (node: XmlNode, maxChars: number, found: string[] = []): string[] {
+function blocks (node: XmlNode, around: Surroundings, found: string[] = []): string[] {
     for (const entry of node.children) {
-        if (entry.name === 'Fallback' || isHiddenShape(entry)) continue
+        if (entry.name === 'Fallback') continue
 
-        if (entry.name === 'p') {
-            const text = inline(entry).trim()
+        if (isHiddenShape(entry)) {
+            if (descendants(entry, 't').some(part => textOf(part).trim())) around.output.hidden = true
+        } else if (entry.name === 'p') {
+            const level = Number(child(entry, 'pPr')?.attributes.lvl ?? 0)
+            const text = inline(entry, { ...around, level }).trim()
             if (text) found.push(text)
         } else if (entry.name === 'tbl') {
-            const rows = childrenOf(entry, 'tr').map(row => childrenOf(row, 'tc').map(cell => blocks(cell, maxChars).join(' ')))
-            if (!rows.length) continue
-
-            found.push(markdownTable(rows, maxChars))
+            const rows = childrenOf(entry, 'tr').map(row => childrenOf(row, 'tc').map(cell => blocks(cell, around).join(' ')))
+            if (rows.length) found.push(markdownTable(rows, around.output.limit))
+        } else if (entry.name === 'sp') {
+            blocks(entry, { ...around, listStyle: child(child(entry, 'txBody'), 'lstStyle') }, found)
         } else {
-            blocks(entry, maxChars, found)
+            blocks(entry, around, found)
         }
     }
 
@@ -49,6 +80,7 @@ export function readPptx (zip: Zip, output: Output, maxPages: number): { pages: 
     if (slides.length > maxPages) warnings.push(`Only the first ${maxPages} of ${slides.length} slides were read`)
 
     let found = false
+    const isPlainWhite = whiteBackgroundOf(zip)
 
     for (const [index, part] of slides.slice(0, maxPages).entries()) {
         if (output.full) break
@@ -58,10 +90,12 @@ export function readPptx (zip: Zip, output: Output, maxPages: number): { pages: 
 
         const tree = parseXml(slide)
         const isHidden = OFF_VALUES.has(child(tree, 'sld')?.attributes.show ?? '')
-        const content = blocks(tree, output.limit)
+        let plain: boolean | undefined
+        const around: Surroundings = { output, level: 0, isPlainWhite: () => plain ??= isPlainWhite(part, tree) }
+        const content = blocks(tree, around)
         const notesPart = [...relationshipsOf(zip, part).values()].find(entry => entry.type.endsWith('/notesSlide'))?.target
         const notesXml = notesPart ? zip.read(notesPart) : undefined
-        const notes = notesXml ? blocks(parseXml(notesXml), output.limit) : []
+        const notes = notesXml ? blocks(parseXml(notesXml), { output, level: 0, isPlainWhite: () => false }) : []
 
         if (content.length || notes.length) found = true
 

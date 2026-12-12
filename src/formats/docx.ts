@@ -3,18 +3,27 @@ import { markdownTable, type Output } from '../limits.js'
 import type { Zip } from '../zip.js'
 import { relationshipsOf, type Relationship } from './relationships.js'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
+import { hasBackdrop, isPaintedShading, lookOf, readStyles, type Look, type Styles } from './docx-looks.js'
 
 const DOCUMENT = 'word/document.xml'
 const SKIPPED = new Set(['Fallback', 'del', 'moveFrom', 'instrText', 'delText', 'pPr', 'rPr'])
 const MAX_LINK_CHARS = 2048
-const OFF_VALUES = new Set(['0', 'false', 'off', 'none'])
+const GRAPHIC_CONTENT = new Set(['drawing', 'pict', 'object', 'AlternateContent'])
+const HEADER_PART = /^word\/header\d*\.xml$/
 
 interface Context {
     headings: Map<string, number>
     bullets: Map<string, Set<string>>
     links: Map<string, Relationship>
-    hiddenStyles: Set<string>
+    styles: Styles
     linkChars: number
+    output: Output
+    isPlainPage: () => boolean
+}
+
+interface Surroundings {
+    paragraph: Look
+    painted: boolean
 }
 
 const read = (zip: Zip, part: string): XmlNode | undefined => {
@@ -55,64 +64,57 @@ function bulletLevels (numbering: XmlNode | undefined): Map<string, Set<string>>
     return bullets
 }
 
-function vanishOf (properties: XmlNode | undefined): boolean | undefined {
-    const vanish = child(properties, 'vanish')
-    return vanish ? !OFF_VALUES.has(attribute(vanish, 'val') ?? '') : undefined
-}
-
-function hiddenStyleIds (styles: XmlNode | undefined): Set<string> {
-    const byId = new Map<string, XmlNode>()
-    for (const style of descendants(styles, 'style')) byId.set(attribute(style, 'styleId') ?? '', style)
-
-    const known = new Map<string, boolean>()
-
-    for (const id of byId.keys()) {
-        const chain: string[] = []
-        let current: string | undefined = id
-        let hidden = false
-
-        while (current !== undefined && byId.has(current)) {
-            const resolved = known.get(current)
-            if (resolved !== undefined) {
-                hidden = resolved
-                break
-            }
-
-            const style: XmlNode = byId.get(current)!
-            const own = vanishOf(child(style, 'rPr'))
-            known.set(current, false)
-            chain.push(current)
-
-            if (own !== undefined) {
-                hidden = own
-                break
-            }
-
-            current = attribute(child(style, 'basedOn'), 'val')
-        }
-
-        for (const entry of chain) known.set(entry, hidden)
-    }
-
-    return new Set([...known].filter(([, hidden]) => hidden).map(([id]) => id))
-}
-
 const styleOf = (properties: XmlNode | undefined, name: string): string => attribute(child(properties, name), 'val') ?? ''
 
-function inline (node: XmlNode, context: Context, hidden: boolean): string {
-    if (SKIPPED.has(node.name)) return ''
-    if (node.name === 'r') {
-        const properties = child(node, 'rPr')
-        if (vanishOf(properties) ?? (hidden || context.hiddenStyles.has(styleOf(properties, 'rStyle')))) return ''
+const paragraphLook = (properties: XmlNode | undefined, context: Context): Look => context.styles.looks.get(styleOf(properties, 'pStyle')) ?? context.styles.defaults
+
+function isUnseen (run: XmlNode, around: Surroundings, context: Context): boolean {
+    const properties = child(run, 'rPr')
+    const character = context.styles.looks.get(styleOf(properties, 'rStyle'))
+    const own = lookOf(properties)
+    const look = { ...context.styles.defaults, ...around.paragraph, ...character, ...own }
+
+    if (look.vanish) return true
+    if (run.children.some(entry => GRAPHIC_CONTENT.has(entry.name))) return false
+    if (look.tiny) return true
+
+    const painted = around.painted || around.paragraph.painted || character?.painted || own.painted
+
+    return Boolean(look.white) && !painted && context.isPlainPage()
+}
+
+function surroundingsOf (node: XmlNode, context: Context, around: Surroundings): Surroundings {
+    if (node.name === 'p') {
+        const properties = child(node, 'pPr')
+        return { paragraph: paragraphLook(properties, context), painted: around.painted || isPaintedShading(child(properties, 'shd')) }
     }
+    if (node.name === 'tbl') {
+        const properties = child(node, 'tblPr')
+        const painted = isPaintedShading(child(properties, 'shd')) || context.styles.paintedTables.has(styleOf(properties, 'tblStyle'))
+
+        return painted ? { ...around, painted } : around
+    }
+    if (node.name === 'tc' && isPaintedShading(child(child(node, 'tcPr'), 'shd'))) return { ...around, painted: true }
+    if (node.name === 'txbxContent') return { ...around, painted: true }
+
+    return around
+}
+
+function inline (node: XmlNode, context: Context, around: Surroundings): string {
+    if (SKIPPED.has(node.name)) return ''
     if (node.name === 't') return node.children.map(entry => entry.text).join('')
     if (node.name === 'tab') return '\t'
     if (node.name === 'br' || node.name === 'cr') return '\n'
 
-    const inHidden = node.name === 'p' ? context.hiddenStyles.has(styleOf(child(node, 'pPr'), 'pStyle')) : hidden
-    const text = node.children.map(entry => inline(entry, context, inHidden)).join('')
+    const inside = surroundingsOf(node, context, around)
+    const text = node.children.map(entry => inline(entry, context, inside)).join('')
 
     if (node.name === 'p') return `${text}\n`
+
+    if (node.name === 'r' && text.trim() && isUnseen(node, around, context)) {
+        context.output.hidden = true
+        return ''
+    }
 
     if (node.name === 'hyperlink') {
         const link = context.links.get(relationshipId(node) ?? '')
@@ -125,10 +127,9 @@ function inline (node: XmlNode, context: Context, hidden: boolean): string {
     return text
 }
 
-function paragraph (node: XmlNode, context: Context): { text: string; isList: boolean } {
+function paragraph (node: XmlNode, context: Context, around: Surroundings): { text: string; isList: boolean } {
     const properties = child(node, 'pPr')
-    const hidden = context.hiddenStyles.has(styleOf(properties, 'pStyle'))
-    const text = node.children.map(entry => inline(entry, context, hidden)).join('').trim()
+    const text = inline(node, context, around).trim()
     if (!text) return { text: '', isList: false }
 
     const heading = context.headings.get(attribute(child(properties, 'pStyle'), 'val') ?? '')
@@ -144,12 +145,14 @@ function paragraph (node: XmlNode, context: Context): { text: string; isList: bo
     return { text: `${'   '.repeat(Math.min(level, 8))}${marker} ${text.replace(/\n/g, ' ')}`, isList: true }
 }
 
-function table (node: XmlNode, context: Context, maxChars: number): string {
+function table (node: XmlNode, context: Context, around: Surroundings): string {
+    const maxChars = context.output.limit
+    const inside = surroundingsOf(node, context, around)
     const rows: string[][] = []
     let length = 0
 
     for (const row of descendants(node, 'tr')) {
-        const cells = descendants(row, 'tc').map(cell => cell.children.map(entry => inline(entry, context, false)).join('').trim())
+        const cells = descendants(row, 'tc').map(cell => inline(cell, context, inside).trim())
 
         rows.push(cells)
         length += cells.reduce((total, cell) => total + cell.length + 3, 0)
@@ -160,13 +163,17 @@ function table (node: XmlNode, context: Context, maxChars: number): string {
 }
 
 export function readDocx (zip: Zip, output: Output): void {
-    const body = child(child(read(zip, DOCUMENT), 'document'), 'body')
+    const document = read(zip, DOCUMENT)
+    const body = child(child(document, 'document'), 'body')
     if (!body) throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The document has no content')
 
     const styles = read(zip, 'word/styles.xml')
+    let plainPage: boolean | undefined
     const context: Context = {
         headings: headingLevels(styles),
-        hiddenStyles: hiddenStyleIds(styles),
+        styles: readStyles(styles),
+        output,
+        isPlainPage: () => plainPage ??= !hasBackdrop(document!) && !zip.names().filter(name => HEADER_PART.test(name)).some(name => hasBackdrop(read(zip, name)!)),
         bullets: bulletLevels(read(zip, 'word/numbering.xml')),
         links: relationshipsOf(zip, DOCUMENT),
         linkChars: output.limit,
@@ -174,24 +181,24 @@ export function readDocx (zip: Zip, output: Output): void {
 
     let wasList = false
 
-    const walk = (node: XmlNode): void => {
+    const walk = (node: XmlNode, around: Surroundings): void => {
         for (const entry of node.children) {
             if (output.full) return
             if (SKIPPED.has(entry.name)) continue
 
             if (entry.name === 'p') {
-                const { text, isList } = paragraph(entry, context)
+                const { text, isList } = paragraph(entry, context, around)
                 if (!text) continue
                 output.push(text, wasList && isList ? '\n' : '\n\n')
                 wasList = isList
             } else if (entry.name === 'tbl') {
-                output.push(table(entry, context, output.limit))
+                output.push(table(entry, context, around))
                 wasList = false
             } else {
-                walk(entry)
+                walk(entry, surroundingsOf(entry, context, around))
             }
         }
     }
 
-    walk(body)
+    walk(body, { paragraph: context.styles.defaults, painted: false })
 }

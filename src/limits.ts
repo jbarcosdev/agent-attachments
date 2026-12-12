@@ -1,4 +1,4 @@
-import { stripInvisible } from './sanitize.js'
+import { hidesText, stripInvisible } from './sanitize.js'
 import type { ExtractOptions } from './types.js'
 
 export type Limits = Required<Omit<ExtractOptions, 'baseUrl'>>
@@ -24,10 +24,13 @@ export function resolveLimits (options: ExtractOptions = {}): Limits {
     return limits
 }
 
+export const HIDDEN_TEXT_WARNING = 'Hidden text was left out'
+
 export class Output {
     private readonly blocks: string[] = []
     private length = 0
     truncated = false
+    hidden = false
 
     constructor (private readonly maxChars: number) {}
 
@@ -39,8 +42,14 @@ export class Output {
         return this.truncated
     }
 
+    warnings (found: string[] = []): string[] {
+        return this.hidden ? [...found, HIDDEN_TEXT_WARNING] : found
+    }
+
     push (block: string, separator = '\n\n'): void {
         if (this.truncated) return
+
+        if (hidesText(block)) this.hidden = true
 
         const visible = stripInvisible(block)
         if (!visible) return

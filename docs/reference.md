@@ -37,7 +37,7 @@ The format is decided like this:
 | `content` | `string` | Markdown or plain text. Never empty |
 | `truncated` | `boolean` | Part of the file is missing from `content` because of `maxChars` or `maxPages` |
 | `pages` | `number`, optional | Total pages (PDF), slides (`pptx`) or sheets (`xlsx`) of the file, also the ones not read |
-| `warnings` | `string[]` | Messages in English: pages left out, PDF pages without text |
+| `warnings` | `string[]` | Messages in English: pages left out, PDF pages without text, `Hidden text was left out` |
 
 ```ts
 import { AttachmentFormat, extract } from 'agent-attachments'

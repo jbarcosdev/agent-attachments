@@ -73,6 +73,10 @@ export class Zip {
         }
     }
 
+    names (): string[] {
+        return [...this.entries.keys()]
+    }
+
     has (name: string): boolean {
         return this.entries.has(name)
     }

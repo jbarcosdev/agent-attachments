@@ -4,10 +4,23 @@
 
 In every format, characters that show nothing are removed: Unicode tags (except the flags of England, Scotland and Wales), bidirectional controls and marks, zero width spaces, soft hyphens and similar. A run of variation selectors is cut to the first one. Zero width joiners and non-joiners are kept, because emoji and several scripts need them.
 
-Hidden text is left out of docx, pptx and HTML as described below. This only covers what a file says about itself. Text that is visible to the parser but not to a person is read as any other text, for example:
+Hidden text is left out of docx, pptx and HTML:
 
-- White or very small text, text behind an image or outside the page, in any format.
-- HTML hidden by a stylesheet, a class, a script, `opacity`, position or size.
+- Text marked as hidden, see each format below.
+- Text of 2 points or less (in HTML also `em` or `rem` up to 0.1 and `%` up to 10).
+- White text, only when the background is known to be white. When in doubt it is kept:
+  - docx: it is kept with any shading or highlight of the text, paragraph, cell or table style, inside text boxes, with a page color, or with a picture behind the text in the page or a header.
+  - pptx: the slide, layout or master must set a white background, directly or through the theme, and the three of them must have no pictures, tables, charts or filled shapes. Notes are never checked for color.
+  - HTML: only the inline `color` of the element or its parents, and it is kept with any background on them, or when the page has a stylesheet.
+- In HTML, `opacity: 0`.
+
+A result carries the warning `Hidden text was left out`, once, when some of this was removed, or when the file had Unicode tags, bidirectional overrides or isolates, or long runs of variation selectors. A byte order mark or a zero width space alone does not add it. The removed text is not included anywhere. Detection only covers what a file says about itself. Text that a person does not see can still be read, for example:
+
+- Colors close to white, theme colors of a run that are not plain white, or text of the same color as a dark background.
+- Text behind an image or a shape, or outside the page or slide.
+- Sizes inherited from a table style, or from the placeholders of a pptx layout or master.
+- HTML hidden by a stylesheet, a class, a script, position, clipping or size of its box, and legacy color attributes.
+- White or tiny text in PDF and Excel files.
 - Hidden rows and columns of Excel, hidden text of a PDF, and comments inside text files.
 - Words written in Markdown or HTML comments of a Markdown, text, CSV or JSON file.
 - Data encoded in visible characters or in the joiners that are kept.

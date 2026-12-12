@@ -2,6 +2,13 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.5
+
+### Added
+
+- A warning, `Hidden text was left out`, once per file, when hidden text or characters that can carry hidden content are removed.
+- White text and text of 2 points or less are left out of docx, pptx and HTML with inline styles, and transparent HTML text too. White text is kept whenever the background may not be white.
+
 ## 0.1.4
 
 ### Added

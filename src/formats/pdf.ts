@@ -136,5 +136,5 @@ export async function pdfExtraction (data: Uint8Array, limits: Limits): Promise<
     if (totalPages > maxPages) warnings.push(`Only the first ${maxPages} of ${totalPages} pages were read`)
     if (empty.length) warnings.push(`Pages without text, maybe scanned: ${empty.join(', ')}`)
 
-    return { format: AttachmentFormat.PDF, content: output.toString(), truncated: output.truncated || pages.length < totalPages, pages: totalPages, warnings }
+    return { format: AttachmentFormat.PDF, content: output.toString(), truncated: output.truncated || pages.length < totalPages, pages: totalPages, warnings: output.warnings(warnings) }
 }
