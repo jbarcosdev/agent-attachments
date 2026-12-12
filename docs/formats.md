@@ -20,7 +20,7 @@ One `## Slide N` section per slide, in the order of the presentation, with its t
 
 One `## Sheet name` section per sheet, marked `(hidden)` when it is hidden, with a Markdown table. The first row with data is the header. Empty rows and columns are left out, so the positions of the original sheet are not kept. Dates are written as `2026-03-31`, and formulas show their saved value (or the formula when the file has none).
 
-Cells with a percentage or a currency format are written as the format shows them: `15.50%`, `$1,234.50`, `-€12.00`, `($12.30)`, with the decimals and grouping of the format, the symbol before or after, and `.` as the decimal mark whatever the locale of the file. Other numbers are written as stored, without thousands separators, and so are the formats that are not understood (conditions, scaling commas, fractions, scientific notation). The built-in currency formats of Excel depend on the locale of whoever opens the file, and are read with `$`.
+Cells with a percentage or a currency format are written as the format shows them: `15.50%`, `$1,234.50`, `-€12.00`, `($12.30)`, with the decimals and grouping of the format, the symbol before or after, and `.` as the decimal mark whatever the locale of the file. Other numbers are written as stored, without thousands separators, and so are the formats that are not understood (conditions, scaling commas, fractions, scientific notation). The built-in currency formats of Excel (numbers 5 to 8 and 41 to 44) depend on the locale of whoever opens the file: when the file does not declare their code, the number is written as stored, without a symbol.
 
  Charts and comments are not read.
 

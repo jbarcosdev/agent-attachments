@@ -5,12 +5,12 @@ import { zip } from './support/files.ts'
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-async function cell (value: number, format: string | number): Promise<string> {
+async function cell (value: number, format: string | number, declaredId = 164): Promise<string> {
     const custom = typeof format === 'string'
     const { content } = await extractXlsx(zip({
         'xl/workbook.xml': '<workbook><sheets><sheet name="A" r:id="rId1"/></sheets></workbook>',
         'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-        'xl/styles.xml': `<styleSheet>${custom ? `<numFmts><numFmt numFmtId="164" formatCode="${escape(format)}"/></numFmts>` : ''}<cellXfs><xf numFmtId="${custom ? 164 : format}"/></cellXfs></styleSheet>`,
+        'xl/styles.xml': `<styleSheet>${custom ? `<numFmts><numFmt numFmtId="${declaredId}" formatCode="${escape(format)}"/></numFmts>` : ''}<cellXfs><xf numFmtId="${custom ? declaredId : format}"/></cellXfs></styleSheet>`,
         'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row><c s="0"><v>${value}</v></c></row></sheetData></worksheet>`,
     }))
 
@@ -42,10 +42,8 @@ test('keeps the currency symbol, its place and the sign', async () => {
         [1234.5, '#,##0.00\\ "€"', '1,234.50 €'],
         [99, '"S/" #,##0.00', 'S/ 99.00'],
         [99, '"USD "0', 'USD 99'],
-        [-5, 7, '($5.00)'],
-        [1234567, 5, '$1,234,567'],
-        [-1234.5, 44, '$(1,234.50)'],
-        [0, 44, '$0.00'],
+        [-1234.5, '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', '$(1,234.50)'],
+        [0, '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', '$0.00'],
         [-3, '$0.00;[Red]$0.00', '-$3.00'],
         [-3, '$0.00;[Red]-$0.00', '-$3.00'],
         [1.005, '$0.00', '$1.01'],
@@ -74,4 +72,10 @@ test('leaves the stored number when there is no currency or percentage, or the f
         [12, '$000-000', '12'],
         [0.30000000000000004, 'General', '0.3'],
     ])
+})
+
+test('does not assume a symbol for a built-in currency format that the file does not declare', async () => {
+    for (const id of [5, 6, 7, 8, 41, 42, 43, 44]) assert.equal(await cell(-1234.5, id), '-1234.5', `built-in ${id}`)
+
+    assert.equal(await cell(-1234.5, '"€"#,##0.00', 44), '-€1,234.50')
 })

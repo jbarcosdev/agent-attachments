@@ -2,6 +2,12 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.3
+
+### Changed
+
+- Excel cells with a built-in currency format whose code the file does not declare are written as the stored number, instead of assuming `$`.
+
 ## 0.1.2
 
 ### Changed
