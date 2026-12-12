@@ -27,6 +27,19 @@ console.log(content)
 
 The same call reads every supported format. `data` is a `Buffer` or a `Uint8Array`. `name` and `mimeType` are optional and help to tell text formats apart.
 
+## When you already know the format
+
+There is one function for each format, with the same signature: `extractText`, `extractMarkdown`, `extractCsv`, `extractJson`, `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx` and `extractPdf`. They take the bytes and the same options as `extract`, and throw when the file is not of that format.
+
+```ts
+import { extractHtml } from 'agent-attachments'
+
+const page = Buffer.from('<h2>Precios</h2><p><a href="/planes">Planes</a></p>')
+const { content } = await extractHtml(page, { baseUrl: 'https://openloopsai.co' })
+
+console.log(content)
+```
+
 ## Handle what cannot be read
 
 ```ts

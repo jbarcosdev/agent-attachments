@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
-import { Output, resolveLimits } from '../limits.js'
-import { AttachmentFormat, type ExtractOptions, type Extraction } from '../types.js'
+import { Output, type Limits } from '../limits.js'
+import { AttachmentFormat, type Extraction } from '../types.js'
 
 const VENDOR = join(__dirname, '..', '..', 'vendor', 'pdfjs')
 const RENDERING_WARNING = /^Warning: Cannot (load "@napi-rs\/canvas"|polyfill)/
@@ -11,12 +11,12 @@ enum PdfException {
     PASSWORD = 'PasswordException',
 }
 
-export interface PdfPage {
+interface PdfPage {
     number: number
     text: string
 }
 
-export interface PdfText {
+interface PdfText {
     pages: PdfPage[]
     totalPages: number
 }
@@ -70,10 +70,7 @@ function pageText (items: any[]): string {
     return text.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
 }
 
-export async function extractPdfPages (data: Uint8Array, options?: ExtractOptions): Promise<PdfText> {
-    const { maxBytes, maxPages, maxChars, timeoutMs } = resolveLimits(options)
-    if (data.byteLength > maxBytes) throw new AttachmentError(AttachmentErrorCode.TOO_LARGE, `The file is larger than ${maxBytes} bytes`)
-
+async function readPdf (data: Uint8Array, { maxPages, maxChars, timeoutMs }: Limits): Promise<PdfText> {
     const engine = await loadEngine()
     const task = engine.getDocument({
         data: new Uint8Array(data),
@@ -122,9 +119,9 @@ export async function extractPdfPages (data: Uint8Array, options?: ExtractOption
     }
 }
 
-export async function extractPdf (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
-    const { maxPages, maxChars } = resolveLimits(options)
-    const { pages, totalPages } = await extractPdfPages(data, options)
+export async function pdfExtraction (data: Uint8Array, limits: Limits): Promise<Extraction> {
+    const { maxPages, maxChars } = limits
+    const { pages, totalPages } = await readPdf(data, limits)
 
     if (!pages.some(page => page.text)) throw new AttachmentError(AttachmentErrorCode.NO_TEXT, 'The PDF has no text. Scanned documents are not supported yet')
 

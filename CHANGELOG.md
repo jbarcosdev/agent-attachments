@@ -7,5 +7,5 @@ All notable changes to `agent-attachments` are written here, newest first. The f
 ### Added
 
 - `extract` turns text, Markdown, CSV, JSON, HTML, docx, pptx, xlsx and PDF files into Markdown or plain text, with limits and typed errors.
-- Subpaths `agent-attachments/html` and `agent-attachments/pdf`.
+- One function per format: `extractText`, `extractMarkdown`, `extractCsv`, `extractJson`, `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx` and `extractPdf`.
 - Documentation in `docs`, with an integration guide for people and coding agents.

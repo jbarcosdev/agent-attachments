@@ -96,7 +96,7 @@ function table (node: XmlNode, context: Context): string {
     return lines.join('\n')
 }
 
-export function extractDocx (zip: Zip, output: Output): void {
+export function readDocx (zip: Zip, output: Output): void {
     const body = child(child(read(zip, DOCUMENT), 'document'), 'body')
     if (!body) throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The document has no content')
 

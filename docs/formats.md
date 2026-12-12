@@ -6,7 +6,7 @@ Returned as they are, with line endings normalized to `\n` and surrounding space
 
 ## HTML
 
-See `htmlToText` in the [reference](reference.md). Line breaks inside `pre` are not kept.
+Readable text, see `extractHtml` in the [reference](reference.md). Line breaks inside `pre` are not kept. Text after the last tag of the file is not read.
 
 ## Word (docx)
 

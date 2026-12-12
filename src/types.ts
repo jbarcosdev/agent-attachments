@@ -22,6 +22,7 @@ export interface ExtractOptions {
     maxPages?: number
     maxChars?: number
     timeoutMs?: number
+    baseUrl?: string
 }
 
 export interface Extraction {

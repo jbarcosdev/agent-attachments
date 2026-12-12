@@ -1,6 +1,8 @@
 import type { ExtractOptions } from './types.js'
 
-export const DEFAULT_LIMITS: Required<ExtractOptions> = {
+export type Limits = Required<Omit<ExtractOptions, 'baseUrl'>>
+
+export const DEFAULT_LIMITS: Limits = {
     maxBytes: 20_000_000,
     maxUncompressedBytes: 50_000_000,
     maxPages: 500,
@@ -8,10 +10,10 @@ export const DEFAULT_LIMITS: Required<ExtractOptions> = {
     timeoutMs: 60_000,
 }
 
-export function resolveLimits (options: ExtractOptions = {}): Required<ExtractOptions> {
+export function resolveLimits (options: ExtractOptions = {}): Limits {
     const limits = { ...DEFAULT_LIMITS }
 
-    for (const key of Object.keys(limits) as (keyof ExtractOptions)[]) {
+    for (const key of Object.keys(limits) as (keyof Limits)[]) {
         const value = options[key]
         if (value === undefined) continue
         if (!Number.isFinite(value) || value <= 0) throw new Error(`${key} must be a positive number`)

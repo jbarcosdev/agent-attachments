@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AttachmentErrorCode, AttachmentFormat, extract } from '../dist/index.js'
-import { extractPdfPages } from '../dist/formats/pdf.js'
+import { AttachmentErrorCode, AttachmentFormat, extract, extractPdf } from '../dist/index.js'
 import { pdf } from './support/files.ts'
 
 test('reads the text of a pdf page by page', async () => {
@@ -16,7 +15,7 @@ test('reads the text of a pdf page by page', async () => {
 test('does not change the given bytes and can be called again', async () => {
     const data = pdf([['Hola']])
     const size = data.byteLength
-    const [first, second] = await Promise.all([extractPdfPages(data), extractPdfPages(data)])
+    const [first, second] = await Promise.all([extractPdf(data), extractPdf(data)])
 
     assert.deepEqual(first, second)
     assert.equal(data.byteLength, size)

@@ -97,7 +97,7 @@ function cellValue (cell: XmlNode, shared: string[], kinds: NumberKind[], is1904
     return readable(value)
 }
 
-export function extractXlsx (zip: Zip, output: Output, maxPages: number): { pages: number; warnings: string[] } {
+export function readXlsx (zip: Zip, output: Output, maxPages: number): { pages: number; warnings: string[] } {
     const workbook = child(read(zip, WORKBOOK), 'workbook')
     if (!workbook) throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The workbook has no content')
 

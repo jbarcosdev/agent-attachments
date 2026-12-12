@@ -36,7 +36,7 @@ function blocks (node: XmlNode, found: string[] = []): string[] {
     return found
 }
 
-export function extractPptx (zip: Zip, output: Output, maxPages: number): { pages: number; warnings: string[] } {
+export function readPptx (zip: Zip, output: Output, maxPages: number): { pages: number; warnings: string[] } {
     const xml = zip.read(PRESENTATION)
     if (!xml) throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The presentation has no content')
 

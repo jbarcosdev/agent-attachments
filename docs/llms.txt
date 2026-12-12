@@ -5,5 +5,5 @@
 Start with the integration guide, then read only the pages you need. All pages are in this folder.
 
 - [Integration guide](integration-guide.md): the steps to add it to an agent, prompt wrapping and the security checklist
-- [API reference](reference.md): every export, option, default limit and error code
+- [API reference](reference.md): every export (`extract` and one function per format), option, default limit and error code
 - [Formats](formats.md): what each format produces, what it leaves out and what is not supported

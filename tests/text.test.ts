@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AttachmentErrorCode, AttachmentFormat, extract, htmlToText } from '../dist/index.js'
+import { AttachmentErrorCode, AttachmentFormat, extract, extractHtml } from '../dist/index.js'
 
 test('reads text, markdown, csv and json as they are', async () => {
     const cases: [string, AttachmentFormat][] = [['a.txt', AttachmentFormat.TEXT], ['a.md', AttachmentFormat.MARKDOWN], ['a.csv', AttachmentFormat.CSV], ['a.json', AttachmentFormat.JSON]]
@@ -23,7 +23,8 @@ test('converts html and separates table cells', async () => {
 
     assert.equal(result.format, AttachmentFormat.HTML)
     assert.equal(result.content, '## Pagos\n\nMes | Total\n| 10')
-    assert.equal(htmlToText('<a href="/a">ver</a>', 'https://openloopsai.co'), 'ver (https://openloopsai.co/a)')
+    const link = await extractHtml(Buffer.from('<a href="/a">ver</a>'), { baseUrl: 'https://openloopsai.co' })
+    assert.equal(link.content, 'ver (https://openloopsai.co/a)')
 })
 
 test('truncates at maxChars', async () => {

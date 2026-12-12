@@ -2,13 +2,11 @@
 
 ## Exports
 
-| Import from | Values | Types |
-| --- | --- | --- |
-| `agent-attachments` | `extract`, `htmlToText`, `AttachmentError`, `AttachmentErrorCode`, `AttachmentFormat`, `DEFAULT_LIMITS` | `AttachmentInput`, `ExtractOptions`, `Extraction` |
-| `agent-attachments/pdf` | `extractPdf`, `extractPdfPages` | `PdfPage`, `PdfText` |
-| `agent-attachments/html` | `htmlToText` | |
+Everything is imported from `agent-attachments`.
 
-The subpaths need a TypeScript `moduleResolution` of `nodenext`, `node16` or `bundler`.
+| Values | Types |
+| --- | --- |
+| `extract`, `extractText`, `extractMarkdown`, `extractCsv`, `extractJson`, `extractHtml`, `extractDocx`, `extractPptx`, `extractXlsx`, `extractPdf`, `AttachmentError`, `AttachmentErrorCode`, `AttachmentFormat`, `DEFAULT_LIMITS` | `AttachmentInput`, `ExtractOptions`, `Extraction` |
 
 ## extract
 
@@ -61,6 +59,8 @@ console.log(result.format === AttachmentFormat.HTML, result.content)
 | `maxChars` | 2000000 | `content` | cuts it and sets `truncated` |
 | `timeoutMs` | 60000 | PDF | throws `TIMEOUT` |
 
+`options` also takes `baseUrl`, a `string` used by HTML to resolve relative links.
+
 A zip with more than 10000 entries is rejected with `TOO_LARGE`.
 
 `DEFAULT_LIMITS` holds the values above.
@@ -85,38 +85,43 @@ A file that cannot be read throws `AttachmentError`, with `code` and an English 
 | `NO_TEXT` | Nothing to read: empty file, scanned PDF, workbook or presentation without data |
 | `TIMEOUT` | Reading a PDF took longer than `timeoutMs` |
 
-Invalid arguments (`data` that is not a `Uint8Array` in `extract`, a wrong limit) throw a plain `Error`.
+Invalid arguments (`data` that is not a `Uint8Array`, a wrong limit) throw a plain `Error`.
 
-## extractPdf and extractPdfPages
+## One function per format
 
 ```
-extractPdf(data: Uint8Array, options?: ExtractOptions): Promise<Extraction>
-extractPdfPages(data: Uint8Array, options?: ExtractOptions): Promise<PdfText>
+(data: Uint8Array, options?: ExtractOptions) => Promise<Extraction>
 ```
 
-`extractPdf` is what `extract` calls for a PDF.
+| Function | `format` of the result | Throws `UNSUPPORTED` for |
+| --- | --- | --- |
+| `extractText` | `text` | zip, PDF, images, old Office files and binaries |
+| `extractMarkdown` | `markdown` | the same |
+| `extractCsv` | `csv` | the same |
+| `extractJson` | `json` | the same. Text that is not valid JSON throws `CORRUPT` |
+| `extractHtml` | `html` | zip, PDF, images, old Office files and binaries without any tag |
+| `extractDocx` | `docx` | anything that is not a docx |
+| `extractPptx` | `pptx` | anything that is not a pptx |
+| `extractXlsx` | `xlsx` | anything that is not an xlsx |
+| `extractPdf` | `pdf` | anything without a PDF header |
 
-`extractPdfPages` returns `{ pages: { number, text }[], totalPages }`, for when you want to work page by page. A page without text has an empty `text`, and a scanned PDF does not throw `NO_TEXT` here. It stops after `maxPages`, or once the text read passes `maxChars`, without cutting the text of a page.
+Text formats do not check the syntax of what they read, except `extractJson`. `extract` detects the format and reads a `.json` file even when it is not valid JSON.
 
 ```ts
 import { readFile } from 'node:fs/promises'
-import { extractPdfPages } from 'agent-attachments/pdf'
+import { extractPdf } from 'agent-attachments'
 
-const { pages, totalPages } = await extractPdfPages(await readFile('cotizacion-lumbre-norte.pdf'), { maxPages: 20 })
+const { content, pages, warnings } = await extractPdf(await readFile('cotizacion-lumbre-norte.pdf'), { maxPages: 20 })
 
-for (const page of pages) console.log(`${page.number}/${totalPages}`, page.text.slice(0, 80))
+console.log(pages, warnings, content.slice(0, 80))
 ```
 
-## htmlToText
-
-```
-htmlToText(html: string, baseUrl?: string): string
-```
-
-Returns readable text: headings as `#`, list items as `-`, table cells separated by `|`, links as `text (url)`. Scripts, styles and the `head` are removed. With `baseUrl`, relative links become absolute; without it they are left out. It has no limits of its own and can return an empty string, so check the size of the HTML before calling it with content you do not control.
+`extractHtml` returns readable text: headings as `#`, list items as `-`, table cells separated by `|`, links as `text (url)`. Scripts, styles and the `head` are removed. With the `baseUrl` option, relative links become absolute; without it they are left out. A page with no visible text throws `NO_TEXT`.
 
 ```ts
-import { htmlToText } from 'agent-attachments/html'
+import { extractHtml } from 'agent-attachments'
 
-console.log(htmlToText('<h2>Precios</h2><ul><li><a href="/planes">Planes</a></li></ul>', 'https://openloopsai.co'))
+const html = Buffer.from('<h2>Precios</h2><ul><li><a href="/planes">Planes</a></li></ul>')
+
+console.log((await extractHtml(html, { baseUrl: 'https://openloopsai.co' })).content)
 ```

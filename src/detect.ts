@@ -2,6 +2,7 @@ import { extname } from 'node:path'
 import { AttachmentError, AttachmentErrorCode } from './errors.js'
 import { AttachmentFormat, type AttachmentInput } from './types.js'
 
+const PDF_HEADER = '%PDF-'
 const PDF_HEADER_WINDOW = 1024
 
 const BINARY_SIGNATURES: { bytes: number[]; message: string }[] = [
@@ -33,11 +34,14 @@ const BY_MIME_TYPE: Record<string, AttachmentFormat> = {
 
 export const isZip = (data: Uint8Array): boolean => data[0] === 0x50 && data[1] === 0x4b && data[2] === 0x03 && data[3] === 0x04
 
-export function isPdf ({ data, name, mimeType }: AttachmentInput): boolean {
-    const header = Buffer.from(data.subarray(0, PDF_HEADER_WINDOW)).indexOf('%PDF-')
-    if (header <= 0) return header === 0
+export const startsAsPdf = (data: Uint8Array): boolean => Buffer.from(data.subarray(0, PDF_HEADER.length)).toString('latin1') === PDF_HEADER
 
-    return extname(name ?? '').toLowerCase() === '.pdf' || mimeType === 'application/pdf'
+export const holdsPdfHeader = (data: Uint8Array): boolean => Buffer.from(data.subarray(0, PDF_HEADER_WINDOW)).includes(PDF_HEADER)
+
+export function isPdf ({ data, name, mimeType }: AttachmentInput): boolean {
+    if (startsAsPdf(data)) return true
+
+    return holdsPdfHeader(data) && (extname(name ?? '').toLowerCase() === '.pdf' || mimeType === 'application/pdf')
 }
 
 export function assertNotBinary (data: Uint8Array): void {
