@@ -2,6 +2,13 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.2
+
+### Changed
+
+- Excel cells with a currency format keep their symbol, sign or parentheses and decimals.
+- Excel percentages follow the decimals of their format: `0.00%` gives `15.50%` instead of `15.5%`, and `0%` gives `16%`.
+
 ## 0.1.1
 
 ### Changed

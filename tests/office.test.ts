@@ -62,7 +62,7 @@ test('reads a sheet with shared strings, dates, percentages and gaps', async () 
     const result = await extract({ data: workbook('<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2" s="1"><v>45292</v></c><c r="C2" s="2"><v>0.155</v></c></row><row r="3"><c r="A3"><v>0.30000000000000004</v></c><c r="C3"><f>A3*2</f></c></row>') })
 
     assert.equal(result.format, AttachmentFormat.XLSX)
-    assert.equal(result.content, '## Ventas\n\n| Fecha | Margen |\n| --- | --- |\n| 2024-01-01 | 15.5% |\n| 0.3 | =A3*2 |')
+    assert.equal(result.content, '## Ventas\n\n| Fecha | Margen |\n| --- | --- |\n| 2024-01-01 | 15.50% |\n| 0.3 | =A3*2 |')
 })
 
 test('rejects empty, unknown and oversized documents', async () => {

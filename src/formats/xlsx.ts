@@ -2,6 +2,7 @@ import { attribute, child, childrenOf, descendants, parseXml, relationshipId, te
 import { tableRow, type Output } from '../limits.js'
 import type { Zip } from '../zip.js'
 import { relationshipsOf } from './relationships.js'
+import { BUILT_IN_FORMATS, formatNumber } from './number-format.js'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
 
 const WORKBOOK = 'xl/workbook.xml'
@@ -9,10 +10,9 @@ const DAY_MS = 86_400_000
 const EPOCH_1900 = Date.UTC(1899, 11, 30)
 const EPOCH_1904 = Date.UTC(1904, 0, 1)
 
-enum NumberKind {
-    PLAIN = 'plain',
-    DATE = 'date',
-    PERCENT = 'percent',
+interface NumberStyle {
+    isDate: boolean
+    code?: string
 }
 
 enum CellType {
@@ -29,23 +29,24 @@ const read = (zip: Zip, part: string): XmlNode | undefined => {
     return xml ? parseXml(xml) : undefined
 }
 
-function kindOf (id: number, code?: string): NumberKind {
-    if (code === undefined) {
-        if ((id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58)) return NumberKind.DATE
-        return id === 9 || id === 10 ? NumberKind.PERCENT : NumberKind.PLAIN
-    }
+function isDateFormat (id: number, code?: string): boolean {
+    if (code === undefined) return (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58)
 
     const bare = code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')
-    if (bare.includes('%')) return NumberKind.PERCENT
 
-    return /[ymdhs]/i.test(bare.replace(/general/ig, '')) ? NumberKind.DATE : NumberKind.PLAIN
+    return !bare.includes('%') && /[ymdhs]/i.test(bare.replace(/general/ig, ''))
 }
 
-function numberKinds (styles: XmlNode | undefined): NumberKind[] {
+function numberStyles (styles: XmlNode | undefined): NumberStyle[] {
     const root = child(styles, 'styleSheet')
     const codes = new Map(childrenOf(child(root, 'numFmts'), 'numFmt').map(entry => [entry.attributes.numFmtId, entry.attributes.formatCode]))
 
-    return childrenOf(child(root, 'cellXfs'), 'xf').map(format => kindOf(Number(format.attributes.numFmtId ?? 0), codes.get(format.attributes.numFmtId)))
+    return childrenOf(child(root, 'cellXfs'), 'xf').map(format => {
+        const id = Number(format.attributes.numFmtId ?? 0)
+        const code = codes.get(format.attributes.numFmtId)
+
+        return { isDate: isDateFormat(id, code), code: code ?? BUILT_IN_FORMATS[id] }
+    })
 }
 
 function formatDate (serial: number, is1904: boolean): string {
@@ -59,8 +60,6 @@ function formatDate (serial: number, is1904: boolean): string {
     return time === '00:00:00' ? day : `${day} ${time}`
 }
 
-const readable = (value: number): string => String(Number(value.toPrecision(15)))
-
 const richText = (node: XmlNode | undefined): string => (node?.children ?? [])
     .filter(entry => entry.name === 't' || entry.name === 'r')
     .map(entry => textOf(entry.name === 't' ? entry : child(entry, 't')))
@@ -73,7 +72,7 @@ function columnIndex (reference: string): number {
     return index - 1
 }
 
-function cellValue (cell: XmlNode, shared: string[], kinds: NumberKind[], is1904: boolean): string {
+function cellValue (cell: XmlNode, shared: string[], styles: NumberStyle[], is1904: boolean): string {
     const type = cell.attributes.t
     const stored = child(cell, 'v')
     const raw = textOf(stored)
@@ -90,11 +89,12 @@ function cellValue (cell: XmlNode, shared: string[], kinds: NumberKind[], is1904
     const value = Number(raw)
     if (!Number.isFinite(value)) return raw
 
-    const kind = kinds[Number(cell.attributes.s ?? 0)]
-    if (kind === NumberKind.DATE) return formatDate(value, is1904)
-    if (kind === NumberKind.PERCENT) return `${readable(value * 100)}%`
+    const style = styles[Number(cell.attributes.s ?? 0)]
+    if (style?.isDate) return formatDate(value, is1904)
 
-    return readable(value)
+    const exact = Number(value.toPrecision(15))
+
+    return (style?.code ? formatNumber(exact, style.code) : undefined) ?? String(exact)
 }
 
 export function readXlsx (zip: Zip, output: Output, maxPages: number): { pages: number; warnings: string[] } {
@@ -104,7 +104,7 @@ export function readXlsx (zip: Zip, output: Output, maxPages: number): { pages: 
     const relationships = relationshipsOf(zip, WORKBOOK)
     const sheets = childrenOf(child(workbook, 'sheets'), 'sheet')
     const shared = childrenOf(child(read(zip, 'xl/sharedStrings.xml'), 'sst'), 'si').map(richText)
-    const kinds = numberKinds(read(zip, 'xl/styles.xml'))
+    const styles = numberStyles(read(zip, 'xl/styles.xml'))
     const is1904 = ['1', 'true'].includes(attribute(child(workbook, 'workbookPr'), 'date1904') ?? '')
     const warnings: string[] = []
 
@@ -126,7 +126,7 @@ export function readXlsx (zip: Zip, output: Output, maxPages: number): { pages: 
 
             for (const cell of childrenOf(row, 'c')) {
                 const column = cell.attributes.r ? columnIndex(cell.attributes.r) : next
-                const value = cellValue(cell, shared, kinds, is1904)
+                const value = cellValue(cell, shared, styles, is1904)
                 next = column + 1
 
                 if (value === '') continue
