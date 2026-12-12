@@ -106,6 +106,7 @@ test('leaves out tiny text and white text on a white slide', async () => {
         { shapes: shape('oculto', 'sz="100"') },
         { shapes: shape('oculto', WHITE_FILL) },
         { shapes: shape('oculto', WHITE_FILL), master: '', slideBackground: `<p:bg><p:bgPr>${WHITE_FILL}</p:bgPr></p:bg>` },
+        { shapes: shape('oculto', WHITE_FILL), master: '' },
         { shapes: `<p:sp><p:txBody><a:lstStyle><a:lvl1pPr><a:defRPr>${WHITE_FILL}</a:defRPr></a:lvl1pPr></a:lstStyle><a:p><a:r><a:t>oculto</a:t></a:r></a:p></p:txBody></p:sp>` },
     ]
 
@@ -122,7 +123,7 @@ test('keeps white text of a slide when the background may not be white', async (
     const cases: [string, Deck][] = [
         ['dark slide', { shapes: white, slideBackground: `<p:bg><p:bgPr>${DARK_FILL}</p:bgPr></p:bg>` }],
         ['dark theme', { shapes: white, light: '000000' }],
-        ['unknown background', { shapes: white, master: '' }],
+        ['theme color that cannot be resolved', { shapes: white, slideBackground: '<p:bg><p:bgPr><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></p:bgPr></p:bg>' }],
         ['gradient', { shapes: white, slideBackground: '<p:bg><p:bgPr><a:gradFill/></p:bgPr></p:bg>' }],
         ['filled shape', { shapes: shape('claro', WHITE_FILL, DARK_FILL) }],
         ['shape behind', { shapes: `<p:sp><p:spPr>${DARK_FILL}</p:spPr></p:sp>${white}` }],
@@ -196,4 +197,93 @@ test('stays linear while looking for unreadable text', async () => {
     await pptx({ shapes: shape('oculto', WHITE_FILL).repeat(20_000) })
 
     assert.ok(Date.now() - started < BUDGET_MS * 3, `${Date.now() - started} ms`)
+})
+
+const ORANGE_FILL = '<a:solidFill><a:srgbClr val="FFA500"/></a:solidFill>'
+const color = (value: string) => `<w:color w:val="${value}"/>`
+const shading = (value: string) => `<w:shd w:val="clear" w:fill="${value}"/>`
+
+test('leaves out orange on orange and keeps white on orange in a docx', async () => {
+    const cell = (fill: string, body: string) => `<w:tbl><w:tr><w:tc><w:tcPr>${shading(fill)}</w:tcPr>${body}</w:tc></w:tr></w:tbl>`
+    const places: [string, (text: string) => string][] = [
+        ['run', ink => paragraph(run('Total ') + run('texto', color(ink) + shading('FFA500')))],
+        ['paragraph', ink => paragraph(run('Total ') + run('texto', color(ink)), shading('FFA500'))],
+        ['cell', ink => cell('FFA500', paragraph(run('Total ') + run('texto', color(ink))))],
+    ]
+
+    for (const [place, body] of places) {
+        const hidden = await docx(body('FFA500'))
+        assert.ok(!hidden.content.includes('texto'), place)
+        assert.deepEqual(hidden.warnings, [WARNING], place)
+
+        const shown = await docx(body('FFFFFF'))
+        assert.ok(shown.content.includes('Total texto'), place)
+        assert.deepEqual(shown.warnings, [], place)
+    }
+})
+
+test('compares a docx color with what is behind it', async () => {
+    const kept = async (properties: string) => (await docx(paragraph(run('Total ') + run('texto', properties)))).content.includes('texto')
+
+    assert.equal(await kept(color('000000') + '<w:highlight w:val="black"/>'), false)
+    assert.equal(await kept(color('FFFF00') + '<w:highlight w:val="yellow"/>'), false)
+    assert.equal(await kept(color('FFFFFF') + '<w:highlight w:val="black"/>'), true)
+    assert.equal(await kept(color('FCFCFC')), false)
+    assert.equal(await kept(color('D9D9D9')), true)
+    assert.equal(await kept(color('auto') + shading('000000')), true)
+    assert.equal(await kept(color('FFFFFF') + '<w:shd w:val="pct50" w:fill="FFFFFF"/>'), true)
+    assert.equal(await kept(color('FFFFFF') + '<w:shd w:val="clear" w:themeFill="accent1"/>'), true)
+    assert.equal(await kept(shading('000000')), true)
+})
+
+test('leaves out orange on orange and keeps white on orange in a pptx', async () => {
+    const accent = '<a:solidFill><a:schemeClr val="bg1"/></a:solidFill>'
+    const orange: Deck = { shapes: shape('texto', ORANGE_FILL, ORANGE_FILL) }
+    const onSlide: Deck = { shapes: shape('texto', ORANGE_FILL), slideBackground: `<p:bg><p:bgPr>${ORANGE_FILL}</p:bgPr></p:bg>` }
+
+    for (const deck of [orange, onSlide, { shapes: shape('texto', accent, WHITE_FILL) }]) {
+        const result = await pptx(deck)
+
+        assert.ok(!result.content.includes('texto'), JSON.stringify(deck))
+        assert.deepEqual(result.warnings, [WARNING])
+    }
+
+    for (const deck of [{ shapes: shape('texto', WHITE_FILL, ORANGE_FILL) }, { ...onSlide, shapes: shape('texto', WHITE_FILL) }]) {
+        const result = await pptx(deck)
+
+        assert.ok(result.content.includes('texto'), JSON.stringify(deck))
+        assert.deepEqual(result.warnings, [])
+    }
+})
+
+test('compares html colors with their background', async () => {
+    const kept = async (style: string, around = '') => (await read(`<p>Total</p><div style="${around}"><span style="${style}">texto</span></div>`, 'a.html')).content.includes('texto')
+
+    for (const [ink, paper] of [['orange', 'orange'], ['#ffa500', 'rgb(255, 165, 0)'], ['#000', 'black'], ['#fefefe', 'white'], ['rgb(0 0 128)', 'navy']]) {
+        assert.equal(await kept(`color:${ink}`, `background-color:${paper}`), false, `${ink} on ${paper}`)
+    }
+
+    assert.equal(await kept('color:white', 'background:orange'), true)
+    assert.equal(await kept('color:#ccc'), true)
+    assert.equal(await kept('color:rgba(0,0,0,0)'), false)
+    assert.equal(await kept('color:transparent'), false)
+    assert.equal(await kept('color:rgba(0,0,0,0.02)'), false)
+    assert.equal(await kept('color:rgba(0,0,0,0.6)'), true)
+    assert.equal(await kept('color:transparent', 'background:linear-gradient(red,blue);background-clip:text'), true)
+    assert.equal(await kept('color:white', 'background:linear-gradient(red,blue)'), true)
+    assert.equal(await kept('color:white', 'background:#000 url(x.png)'), true)
+    assert.equal(await kept('color:white', 'background:var(--paper)'), true)
+    assert.equal(await kept('color:white', 'position:absolute'), true)
+    assert.equal(await kept('color:var(--ink)'), true)
+    assert.equal(await kept('', 'background:black'), true)
+})
+
+test('reads long color values in linear time', async () => {
+    const started = Date.now()
+
+    for (const value of [`rgb(${' '.repeat(100_000)}`, `#${'f'.repeat(100_000)}`, `rgb(${'1,'.repeat(100_000)})`]) {
+        await read(`<p style="color:${value};background:${value}">ok</p>`.repeat(20), 'a.html')
+    }
+
+    assert.ok(Date.now() - started < BUDGET_MS)
 })

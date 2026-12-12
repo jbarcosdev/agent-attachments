@@ -2,6 +2,12 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.6
+
+### Changed
+
+- Text is left out when its color is the same as, or almost the same as, what is behind it (contrast ratio under 1.1), instead of only when it is white: orange on orange is left out and white on orange is kept. Applies to docx, pptx and HTML with inline styles, with highlights, theme colors, color names, hex and `rgb`/`rgba` values.
+
 ## 0.1.5
 
 ### Added

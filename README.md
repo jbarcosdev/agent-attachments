@@ -25,7 +25,7 @@ console.log(format, pages, truncated, warnings)
 console.log(content)
 ```
 
-Invisible characters and text that cannot be seen (hidden, white on white or tiny) are [left out](docs/formats.md#invisible-and-hidden-text), and `warnings` says so. The same call reads every supported format. `data` is a `Buffer` or a `Uint8Array`. `name` and `mimeType` are optional and help to tell text formats apart.
+Invisible characters and text that cannot be seen (hidden, tiny or of the same color as its background) are [left out](docs/formats.md#invisible-and-hidden-text), and `warnings` says so. The same call reads every supported format. `data` is a `Buffer` or a `Uint8Array`. `name` and `mimeType` are optional and help to tell text formats apart.
 
 ## When you already know the format
 

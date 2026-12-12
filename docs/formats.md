@@ -8,19 +8,20 @@ Hidden text is left out of docx, pptx and HTML:
 
 - Text marked as hidden, see each format below.
 - Text of 2 points or less (in HTML also `em` or `rem` up to 0.1 and `%` up to 10).
-- White text, only when the background is known to be white. When in doubt it is kept:
-  - docx: it is kept with any shading or highlight of the text, paragraph, cell or table style, inside text boxes, with a page color, or with a picture behind the text in the page or a header.
-  - pptx: the slide, layout or master must set a white background, directly or through the theme, and the three of them must have no pictures, tables, charts or filled shapes. Notes are never checked for color.
-  - HTML: only the inline `color` of the element or its parents, and it is kept with any background on them, or when the page has a stylesheet.
+- Text whose color is the same as, or almost the same as, what is behind it: a WCAG contrast ratio under 1.1. White on white and orange on orange are left out, white on orange and light gray on white are kept. Only colors written for the text are compared, and without a declared background it is white. When the text color or the background cannot be resolved, the text is kept:
+  - docx: the background is the highlight, the shading of the text, paragraph, cell or table, or the page color. It is unresolved in text boxes, with patterns, in tables whose style has shading, and with a picture behind the text in the page or a header.
+  - pptx: the background is the highlight, the fill of the shape or table cell, or the background of the slide, layout or master, directly or through the theme. It is unresolved with gradients, pictures or modified theme colors, and for text without its own fill when the slide, layout or master has pictures, tables, charts or filled shapes. Notes are not compared.
+  - HTML: the colors come from inline styles, `bgcolor` and `font color`. The background is unresolved with images, gradients, variables, absolute or fixed positions, and in any page with a stylesheet. Text with alpha 0 is left out unless the background is an image or a gradient.
 - In HTML, `opacity: 0`.
 
 A result carries the warning `Hidden text was left out`, once, when some of this was removed, or when the file had Unicode tags, bidirectional overrides or isolates, or long runs of variation selectors. A byte order mark or a zero width space alone does not add it. The removed text is not included anywhere. Detection only covers what a file says about itself. Text that a person does not see can still be read, for example:
 
-- Colors close to white, theme colors of a run that are not plain white, or text of the same color as a dark background.
+- Colors that are low in contrast but above the threshold, colors that come from a table style or from the placeholders of a pptx layout, and theme colors with tints or shades in pptx.
 - Text behind an image or a shape, or outside the page or slide.
 - Sizes inherited from a table style, or from the placeholders of a pptx layout or master.
-- HTML hidden by a stylesheet, a class, a script, position, clipping or size of its box, and legacy color attributes.
-- White or tiny text in PDF and Excel files.
+- Default black text on a black background, when no text color is written.
+- HTML hidden by a stylesheet, a class, a script, position, clipping or size of its box.
+- Low contrast or tiny text in PDF and Excel files.
 - Hidden rows and columns of Excel, hidden text of a PDF, and comments inside text files.
 - Words written in Markdown or HTML comments of a Markdown, text, CSV or JSON file.
 - Data encoded in visible characters or in the joiners that are kept.

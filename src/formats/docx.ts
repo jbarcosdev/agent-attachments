@@ -3,7 +3,8 @@ import { markdownTable, type Output } from '../limits.js'
 import type { Zip } from '../zip.js'
 import { relationshipsOf, type Relationship } from './relationships.js'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
-import { hasBackdrop, isPaintedShading, lookOf, readStyles, type Look, type Styles } from './docx-looks.js'
+import { lookOf, pageFillOf, readStyles, shadingOf, type Look, type Styles } from './docx-looks.js'
+import { isInvisibleOn, type Backdrop } from '../color.js'
 
 const DOCUMENT = 'word/document.xml'
 const SKIPPED = new Set(['Fallback', 'del', 'moveFrom', 'instrText', 'delText', 'pPr', 'rPr'])
@@ -18,12 +19,12 @@ interface Context {
     styles: Styles
     linkChars: number
     output: Output
-    isPlainPage: () => boolean
+    pageFill: () => Backdrop
 }
 
 interface Surroundings {
     paragraph: Look
-    painted: boolean
+    fill?: Backdrop
 }
 
 const read = (zip: Zip, part: string): XmlNode | undefined => {
@@ -71,31 +72,39 @@ const paragraphLook = (properties: XmlNode | undefined, context: Context): Look 
 function isUnseen (run: XmlNode, around: Surroundings, context: Context): boolean {
     const properties = child(run, 'rPr')
     const character = context.styles.looks.get(styleOf(properties, 'rStyle'))
-    const own = lookOf(properties)
-    const look = { ...context.styles.defaults, ...around.paragraph, ...character, ...own }
+    const look = { ...context.styles.defaults, ...around.paragraph, ...character, ...lookOf(properties) }
 
     if (look.vanish) return true
     if (run.children.some(entry => GRAPHIC_CONTENT.has(entry.name))) return false
     if (look.tiny) return true
+    if (!look.color) return false
 
-    const painted = around.painted || around.paragraph.painted || character?.painted || own.painted
+    const backdrop = [look.highlight, look.runFill, around.fill].find(fill => fill !== undefined)
 
-    return Boolean(look.white) && !painted && context.isPlainPage()
+    return isInvisibleOn(look.color, backdrop === undefined ? context.pageFill() : backdrop)
 }
 
 function surroundingsOf (node: XmlNode, context: Context, around: Surroundings): Surroundings {
     if (node.name === 'p') {
         const properties = child(node, 'pPr')
-        return { paragraph: paragraphLook(properties, context), painted: around.painted || isPaintedShading(child(properties, 'shd')) }
+        const paragraph = paragraphLook(properties, context)
+        const fill = [shadingOf(child(properties, 'shd')), paragraph.blockFill, around.fill].find(entry => entry !== undefined)
+
+        return { paragraph, fill }
     }
     if (node.name === 'tbl') {
         const properties = child(node, 'tblPr')
-        const painted = isPaintedShading(child(properties, 'shd')) || context.styles.paintedTables.has(styleOf(properties, 'tblStyle'))
+        if (context.styles.paintedTables.has(styleOf(properties, 'tblStyle'))) return { ...around, fill: null }
 
-        return painted ? { ...around, painted } : around
+        const fill = shadingOf(child(properties, 'shd'))
+
+        return fill === undefined ? around : { ...around, fill }
     }
-    if (node.name === 'tc' && isPaintedShading(child(child(node, 'tcPr'), 'shd'))) return { ...around, painted: true }
-    if (node.name === 'txbxContent') return { ...around, painted: true }
+    if (node.name === 'tc') {
+        const fill = shadingOf(child(child(node, 'tcPr'), 'shd'))
+        return fill === undefined ? around : { ...around, fill }
+    }
+    if (node.name === 'txbxContent') return { ...around, fill: null }
 
     return around
 }
@@ -168,12 +177,12 @@ export function readDocx (zip: Zip, output: Output): void {
     if (!body) throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The document has no content')
 
     const styles = read(zip, 'word/styles.xml')
-    let plainPage: boolean | undefined
+    let pageFill: Backdrop | undefined
     const context: Context = {
         headings: headingLevels(styles),
         styles: readStyles(styles),
         output,
-        isPlainPage: () => plainPage ??= !hasBackdrop(document!) && !zip.names().filter(name => HEADER_PART.test(name)).some(name => hasBackdrop(read(zip, name)!)),
+        pageFill: () => pageFill === undefined ? pageFill = pageFillOf(document!, zip.names().filter(name => HEADER_PART.test(name)).map(name => read(zip, name)!)) : pageFill,
         bullets: bulletLevels(read(zip, 'word/numbering.xml')),
         links: relationshipsOf(zip, DOCUMENT),
         linkChars: output.limit,
@@ -200,5 +209,5 @@ export function readDocx (zip: Zip, output: Output): void {
         }
     }
 
-    walk(body, { paragraph: context.styles.defaults, painted: false })
+    walk(body, { paragraph: context.styles.defaults })
 }
