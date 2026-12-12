@@ -70,7 +70,7 @@ const INLINE_CHARS = 20_000
 
 function attachmentBlock (name: string, { format, content, truncated, warnings }: Extraction): string {
     const safe = (text: string) => text.replace(/<(\/?)attachment/gi, '&lt;$1attachment')
-    const label = safe(name).replace(/["\n]/g, ' ')
+    const label = safe(name).replace(/\p{Cf}/gu, '').replace(/["\r\n]/g, ' ')
     const body = content.length > INLINE_CHARS ? content.slice(0, INLINE_CHARS) : content
     const notes = [...warnings, ...(truncated || body.length < content.length ? ['Only part of the file is shown'] : [])]
 
@@ -92,6 +92,8 @@ console.log(attachmentBlock('acta.md', extraction))
 - Limit the size of the upload in your server, and pass `maxBytes` too.
 - The marks above lower the risk of instructions hidden in a file, they do not remove it. Keep asking for confirmation before actions that change or delete data.
 - Do not trust the name or the type sent by the browser for anything other than a hint.
+- A file can hold text that a person does not see, see [what is removed and what is not](formats.md#invisible-and-hidden-text).
+- Do not load images or follow links automatically when you show the answer of the model.
 - Parsing runs on the thread that calls it. Under load, call `extract` from a worker thread. `timeoutMs` only applies to PDF and cannot stop a single long operation.
 - The extracted text can hold personal data. Store it with the same care as the file.
 

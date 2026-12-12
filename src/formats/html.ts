@@ -1,5 +1,6 @@
 import { decodeEntities } from '../entities.js'
 import { stripBlocks } from './strip-blocks.js'
+import { removeHidden } from './hidden-html.js'
 
 const REMOVED_ELEMENTS = ['script', 'style', 'noscript', 'svg', 'head', 'template', 'iframe', 'object', 'canvas']
 
@@ -21,7 +22,7 @@ function absolute (href: string, baseUrl?: string): string | undefined {
     }
 }
 
-export function htmlToText (html: string, baseUrl?: string): string {
+export function htmlToText (html: string, baseUrl?: string, maxChars = Infinity): string {
     let text = stripBlocks(html, '<!--', '-->', '-->', false)
     for (const tag of REMOVED_ELEMENTS) text = stripBlocks(text, `<${tag}`, `</${tag}`, '>', true)
     const end = text.lastIndexOf('>') + 1
@@ -30,14 +31,17 @@ export function htmlToText (html: string, baseUrl?: string): string {
 
     const links: Array<string | undefined> = []
     let cells = 0
+    let linkChars = maxChars
 
-    text = text.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g, (match, slash: string, rawName: string, attributes: string) => {
+    text = removeHidden(text).replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g, (match, slash: string, rawName: string, attributes: string) => {
         const name = rawName.toLowerCase()
 
         if (name === 'a') {
             if (slash) {
                 const href = links.pop()
-                return href ? ` (${href})` : ''
+                if (!href || href.length > linkChars) return ''
+                linkChars -= href.length
+                return ` (${href})`
             }
             const href = attributes.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i)
             links.push(href ? absolute(href[1] ?? href[2] ?? href[3], baseUrl) : undefined)

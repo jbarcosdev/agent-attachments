@@ -20,6 +20,7 @@ export const BUILT_IN_FORMATS: Record<number, string> = {
     10: '0.00%',
 }
 
+export const MAX_CODE_CHARS = 255
 const MAX_SECTIONS = 4
 const MAX_DIGITS = 20
 const PIECE = /"([^"]*)"|\\(.)|[_*].|\[([^\]]*)\]|([0#?.,]+)|(;)|(%)|([\s\S])/gu
@@ -62,26 +63,42 @@ function sectionsOf (code: string): Section[] | undefined {
     return sections
 }
 
+const formatters = new Map<string, Intl.NumberFormat>()
+
 function formatDigits (value: number, pattern: string): string | undefined {
     if (!NUMBER.test(pattern) || pattern.endsWith(',') || pattern.includes(',.')) return undefined
 
     const [integer, decimals = ''] = pattern.split('.')
     const maximum = Math.min(decimals.length, MAX_DIGITS)
-
-    return new Intl.NumberFormat('en-US', {
+    const options = {
         useGrouping: integer.includes(','),
         minimumIntegerDigits: Math.min(Math.max(integer.split('0').length - 1, 1), MAX_DIGITS),
         minimumFractionDigits: Math.min(decimals.split('0').length - 1, maximum),
         maximumFractionDigits: maximum,
-    }).format(value)
+    }
+    const key = Object.values(options).join()
+    let formatter = formatters.get(key)
+
+    if (!formatter) {
+        formatter = new Intl.NumberFormat('en-US', options)
+        formatters.set(key, formatter)
+    }
+
+    return formatter.format(value)
 }
 
 const hasDigits = (section: Section): boolean => section.tokens.some(token => token.type === TokenType.DIGITS && /[0#]/.test(token.text))
 
-export function formatNumber (value: number, code: string): string | undefined {
-    const sections = sectionsOf(code)
-    if (!sections) return undefined
+export type NumberFormatter = (value: number) => string | undefined
 
+export function compileFormat (code: string): NumberFormatter | undefined {
+    if (code.length > MAX_CODE_CHARS) return undefined
+
+    const sections = sectionsOf(code)
+    return sections && (value => applyFormat(value, sections))
+}
+
+function applyFormat (value: number, sections: Section[]): string | undefined {
     let section = value < 0 && sections.length > 1 ? sections[1] : value === 0 && sections.length > 2 ? sections[2] : sections[0]
     if (value === 0 && !hasDigits(section)) section = sections[0]
 

@@ -1,3 +1,4 @@
+import { stripInvisible } from './sanitize.js'
 import type { ExtractOptions } from './types.js'
 
 export type Limits = Required<Omit<ExtractOptions, 'baseUrl'>>
@@ -30,14 +31,21 @@ export class Output {
 
     constructor (private readonly maxChars: number) {}
 
+    get limit (): number {
+        return this.maxChars
+    }
+
     get full (): boolean {
         return this.truncated
     }
 
     push (block: string, separator = '\n\n'): void {
-        if (this.truncated || !block) return
+        if (this.truncated) return
 
-        const text = this.blocks.length ? separator + block : block
+        const visible = stripInvisible(block)
+        if (!visible) return
+
+        const text = this.blocks.length ? separator + visible : visible
         const room = this.maxChars - this.length
 
         this.blocks.push(text.slice(0, room))
@@ -50,4 +58,32 @@ export class Output {
     }
 }
 
-export const tableRow = (cells: string[]): string => `| ${cells.map(cell => cell.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')).join(' | ')} |`
+const escapeCell = (cell: string): string => cell.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, run => run.includes('\n') ? ' ' : run)
+
+export function tableRow (cells: string[], maxChars = Infinity): string {
+    let row = '|'
+
+    for (const cell of cells) {
+        row += ` ${escapeCell(cell.length > maxChars ? cell.slice(0, maxChars + 1) : cell)} |`
+        if (row.length > maxChars) break
+    }
+
+    return row
+}
+
+export function markdownTable (rows: string[][], maxChars: number): string {
+    const width = rows.reduce((max, row) => Math.max(max, row.length), 0)
+    const lines: string[] = []
+    let length = 0
+
+    for (const [index, row] of rows.entries()) {
+        const padded = row.length < width ? row.concat(Array(width - row.length).fill('')) : row
+
+        lines.push(tableRow(padded, maxChars))
+        if (!index) lines.push(tableRow(Array(width).fill('---'), maxChars))
+        length += lines[lines.length - 1].length
+        if (length > maxChars) break
+    }
+
+    return lines.join('\n')
+}

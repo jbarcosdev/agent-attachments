@@ -25,7 +25,7 @@ console.log(format, pages, truncated, warnings)
 console.log(content)
 ```
 
-The same call reads every supported format. `data` is a `Buffer` or a `Uint8Array`. `name` and `mimeType` are optional and help to tell text formats apart.
+Invisible characters and text that a docx, pptx or HTML file marks as hidden are left out. The same call reads every supported format. `data` is a `Buffer` or a `Uint8Array`. `name` and `mimeType` are optional and help to tell text formats apart.
 
 ## When you already know the format
 

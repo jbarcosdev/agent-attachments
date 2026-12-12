@@ -2,6 +2,17 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.4
+
+### Added
+
+- Invisible characters that carry no text (Unicode tags, bidirectional controls, zero width spaces and similar) are removed from the content of every format. Emoji and scripts that use zero width joiners are kept.
+- Hidden text is left out: hidden runs of docx, hidden shapes of pptx and HTML elements with `hidden`, `display:none` or `visibility:hidden`. Hidden slides are marked `(hidden)`.
+
+### Changed
+
+- Large or malformed files are handled in bounded time and memory: tables, repeated links and shared strings are cut at `maxChars`, number formats over 255 characters are left as the stored number, and documents with more than 5000000 XML elements throw `TOO_LARGE`.
+
 ## 0.1.3
 
 ### Changed

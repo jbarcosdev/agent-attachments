@@ -61,7 +61,7 @@ console.log(result.format === AttachmentFormat.HTML, result.content)
 
 `options` also takes `baseUrl`, a `string` used by HTML to resolve relative links.
 
-A zip with more than 10000 entries is rejected with `TOO_LARGE`.
+A zip with more than 10000 entries, or a part with more than 5000000 XML elements, is rejected with `TOO_LARGE`.
 
 `DEFAULT_LIMITS` holds the values above.
 
@@ -101,7 +101,7 @@ Invalid arguments (`data` that is not a `Uint8Array`, a wrong limit) throw a pla
 | `extractXlsx` | `xlsx` | anything that is not an xlsx |
 | `extractPdf` | `pdf` | anything without a PDF header |
 
-Text, Markdown, CSV and JSON need no conversion: read them with `extract`, which reports their `format`. Their `content` is the decoded text, cut at `maxChars`, with no trimming, no change of line endings and no syntax check.
+Text, Markdown, CSV and JSON need no conversion: read them with `extract`, which reports their `format`. Their `content` is the decoded text, cut at `maxChars`, with no trimming, no change of line endings and no syntax check. Only [invisible characters](formats.md#invisible-and-hidden-text) are removed.
 
 ```ts
 import { readFile } from 'node:fs/promises'

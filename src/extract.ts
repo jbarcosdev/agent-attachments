@@ -9,6 +9,7 @@ import { readXlsx } from './formats/xlsx.js'
 import { Output, resolveLimits, type Limits } from './limits.js'
 import { AttachmentFormat, type AttachmentInput, type ExtractOptions, type Extraction } from './types.js'
 import { Zip } from './zip.js'
+import { stripInvisible } from './sanitize.js'
 
 type OfficeFormat = AttachmentFormat.DOCX | AttachmentFormat.PPTX | AttachmentFormat.XLSX
 
@@ -47,10 +48,10 @@ function textExtraction (text: string, format: AttachmentFormat, limits: Limits,
     assertReadable(text, format === AttachmentFormat.HTML)
 
     const output = new Output(limits.maxChars)
-    const content = format === AttachmentFormat.HTML ? htmlToText(text, baseUrl) : text
+    const content = format === AttachmentFormat.HTML ? htmlToText(stripInvisible(text), baseUrl, limits.maxChars) : text
 
-    if (!content.trim()) throw new AttachmentError(AttachmentErrorCode.NO_TEXT, 'The file has no text')
     output.push(content)
+    if (!output.toString().trim()) throw new AttachmentError(AttachmentErrorCode.NO_TEXT, 'The file has no text')
 
     return { format, content: output.toString(), truncated: output.truncated, warnings: [] }
 }

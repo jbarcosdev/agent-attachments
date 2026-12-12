@@ -67,7 +67,7 @@ function pageText (items: any[]): string {
         if (item.hasEOL && !text.endsWith('\n')) text += '\n'
     }
 
-    return text.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+    return text.split('\n').map(line => line.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 async function readPdf (data: Uint8Array, { maxPages, maxChars, timeoutMs }: Limits): Promise<PdfText> {

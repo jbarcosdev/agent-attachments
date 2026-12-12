@@ -1,10 +1,14 @@
 import { child, childrenOf, descendants, parseXml, relationshipId, textOf, type XmlNode } from '../xml.js'
-import { tableRow, type Output } from '../limits.js'
+import { markdownTable, type Output } from '../limits.js'
 import type { Zip } from '../zip.js'
 import { relationshipsOf } from './relationships.js'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
 
 const PRESENTATION = 'ppt/presentation.xml'
+const ON_VALUES = new Set(['1', 'true'])
+const OFF_VALUES = new Set(['0', 'false'])
+
+const isHiddenShape = (node: XmlNode): boolean => node.children.some(entry => entry.name.startsWith('nv') && ON_VALUES.has(child(entry, 'cNvPr')?.attributes.hidden ?? ''))
 
 function inline (node: XmlNode): string {
     if (node.name === 'Fallback' || (node.name === 'fld' && node.attributes.type === 'slidenum')) return ''
@@ -14,22 +18,20 @@ function inline (node: XmlNode): string {
     return node.children.map(inline).join('')
 }
 
-function blocks (node: XmlNode, found: string[] = []): string[] {
+function blocks (node: XmlNode, maxChars: number, found: string[] = []): string[] {
     for (const entry of node.children) {
-        if (entry.name === 'Fallback') continue
+        if (entry.name === 'Fallback' || isHiddenShape(entry)) continue
 
         if (entry.name === 'p') {
             const text = inline(entry).trim()
             if (text) found.push(text)
         } else if (entry.name === 'tbl') {
-            const rows = childrenOf(entry, 'tr').map(row => childrenOf(row, 'tc').map(cell => blocks(cell).join(' ')))
+            const rows = childrenOf(entry, 'tr').map(row => childrenOf(row, 'tc').map(cell => blocks(cell, maxChars).join(' ')))
             if (!rows.length) continue
 
-            const lines = rows.map(tableRow)
-            lines.splice(1, 0, tableRow(rows[0].map(() => '---')))
-            found.push(lines.join('\n'))
+            found.push(markdownTable(rows, maxChars))
         } else {
-            blocks(entry, found)
+            blocks(entry, maxChars, found)
         }
     }
 
@@ -54,14 +56,16 @@ export function readPptx (zip: Zip, output: Output, maxPages: number): { pages: 
         const slide = zip.read(part)
         if (!slide) continue
 
-        const content = blocks(parseXml(slide))
+        const tree = parseXml(slide)
+        const isHidden = OFF_VALUES.has(child(tree, 'sld')?.attributes.show ?? '')
+        const content = blocks(tree, output.limit)
         const notesPart = [...relationshipsOf(zip, part).values()].find(entry => entry.type.endsWith('/notesSlide'))?.target
         const notesXml = notesPart ? zip.read(notesPart) : undefined
-        const notes = notesXml ? blocks(parseXml(notesXml)) : []
+        const notes = notesXml ? blocks(parseXml(notesXml), output.limit) : []
 
         if (content.length || notes.length) found = true
 
-        output.push([`## Slide ${index + 1}`, ...content, ...(notes.length ? ['Notes:', ...notes] : [])].join('\n\n'))
+        output.push([`## Slide ${index + 1}${isHidden ? ' (hidden)' : ''}`, ...content, ...(notes.length ? ['Notes:', ...notes] : [])].join('\n\n'))
     }
 
     if (!found) throw new AttachmentError(AttachmentErrorCode.NO_TEXT, 'The presentation has no text')

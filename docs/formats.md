@@ -1,20 +1,34 @@
 # Formats
 
+## Invisible and hidden text
+
+In every format, characters that show nothing are removed: Unicode tags (except the flags of England, Scotland and Wales), bidirectional controls and marks, zero width spaces, soft hyphens and similar. A run of variation selectors is cut to the first one. Zero width joiners and non-joiners are kept, because emoji and several scripts need them.
+
+Hidden text is left out of docx, pptx and HTML as described below. This only covers what a file says about itself. Text that is visible to the parser but not to a person is read as any other text, for example:
+
+- White or very small text, text behind an image or outside the page, in any format.
+- HTML hidden by a stylesheet, a class, a script, `opacity`, position or size.
+- Hidden rows and columns of Excel, hidden text of a PDF, and comments inside text files.
+- Words written in Markdown or HTML comments of a Markdown, text, CSV or JSON file.
+- Data encoded in visible characters or in the joiners that are kept.
+
+Treat the content as data written by someone else even when the file looks harmless.
+
 ## Text, Markdown, CSV and JSON
 
-Returned exactly as written: the bytes are only decoded and cut at `maxChars`. Line endings and surrounding spaces are kept. UTF-8, UTF-16 with a byte order mark, and Windows-1252 when the bytes are not valid UTF-8. CSV is not turned into a table and JSON is not validated. An empty file, or one with only spaces, throws `NO_TEXT`.
+Returned exactly as written, except for the invisible characters above: the bytes are only decoded and cut at `maxChars`. Line endings and surrounding spaces are kept. UTF-8, UTF-16 with a byte order mark, and Windows-1252 when the bytes are not valid UTF-8. CSV is not turned into a table and JSON is not validated. An empty file, or one with only spaces, throws `NO_TEXT`.
 
 ## HTML
 
-Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped.
+Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped. Elements with the `hidden` attribute, or `display:none` or `visibility:hidden` in their `style`, are left out with everything inside them.
 
 ## Word (docx)
 
-Headings from the paragraph styles, bulleted and numbered lists with their level (numbered items are written as `1.`), tables with the first row as header, and web links. Deleted text of tracked changes is left out. Headers, footers, footnotes, comments, images and charts are not read. Bold and italics are not kept.
+Headings from the paragraph styles, bulleted and numbered lists with their level (numbered items are written as `1.`), tables with the first row as header, and web links. Deleted text of tracked changes and hidden text are left out, also when a style hides it. Addresses of links longer than 2048 characters are left out. Headers, footers, footnotes, comments, images and charts are not read. Bold and italics are not kept.
 
 ## PowerPoint (pptx)
 
-One `## Slide N` section per slide, in the order of the presentation, with its text, tables and speaker notes. Images and charts are not read.
+One `## Slide N` section per slide, in the order of the presentation, with its text, tables and speaker notes. Hidden slides are marked `(hidden)` and hidden shapes are left out. Images and charts are not read.
 
 ## Excel (xlsx)
 

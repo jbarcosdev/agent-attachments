@@ -9,8 +9,9 @@ export interface XmlNode {
 }
 
 const MAX_DEPTH = 256
-const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<[?!][^>]*>|<(\/?)([^\s/>]+)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)|</g
-const ATTRIBUTE = /([^\s=/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+const MAX_NODES = 5_000_000
+const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<[?!](?!--|\[CDATA\[)[^>]*>|<(\/?)([^\s/>!?][^\s/>]*)(?![^\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)|</g
+const ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g
 
 const localName = (name: string): string => name.slice(name.indexOf(':') + 1)
 
@@ -19,12 +20,14 @@ const corrupt = () => new AttachmentError(AttachmentErrorCode.CORRUPT, 'The docu
 export function parseXml (xml: string): XmlNode {
     const root: XmlNode = { name: '', attributes: {}, children: [], text: '' }
     const stack: XmlNode[] = [root]
+    let nodes = 0
 
     for (const match of xml.matchAll(TOKEN)) {
         const [token, cdata, closing, tag, rest, text] = match
         const parent = stack[stack.length - 1]
 
         if (token === '<') throw corrupt()
+        if (++nodes > MAX_NODES) throw new AttachmentError(AttachmentErrorCode.TOO_LARGE, 'The document has too many elements')
 
         if (cdata !== undefined || text !== undefined) {
             const value = cdata ?? decodeEntities(text)
@@ -37,7 +40,10 @@ export function parseXml (xml: string): XmlNode {
             }
 
             const attributes: Record<string, string> = {}
-            for (const [, key, double, single] of rest.matchAll(ATTRIBUTE)) attributes[key] = decodeEntities(double ?? single)
+            for (const [, key, double, single] of rest.matchAll(ATTRIBUTE)) {
+                const value = double ?? single
+                if (value !== undefined) attributes[key] = decodeEntities(value)
+            }
 
             const node: XmlNode = { name: localName(tag), attributes, children: [], text: '' }
             parent.children.push(node)

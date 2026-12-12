@@ -2,7 +2,7 @@ import { attribute, child, childrenOf, descendants, parseXml, relationshipId, te
 import { tableRow, type Output } from '../limits.js'
 import type { Zip } from '../zip.js'
 import { relationshipsOf } from './relationships.js'
-import { BUILT_IN_FORMATS, formatNumber } from './number-format.js'
+import { BUILT_IN_FORMATS, MAX_CODE_CHARS, compileFormat, type NumberFormatter } from './number-format.js'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
 
 const WORKBOOK = 'xl/workbook.xml'
@@ -12,7 +12,7 @@ const EPOCH_1904 = Date.UTC(1904, 0, 1)
 
 interface NumberStyle {
     isDate: boolean
-    code?: string
+    format?: NumberFormatter
 }
 
 enum CellType {
@@ -41,11 +41,23 @@ function numberStyles (styles: XmlNode | undefined): NumberStyle[] {
     const root = child(styles, 'styleSheet')
     const codes = new Map(childrenOf(child(root, 'numFmts'), 'numFmt').map(entry => [entry.attributes.numFmtId, entry.attributes.formatCode]))
 
+    const compiled = new Map<number, NumberStyle>()
+
     return childrenOf(child(root, 'cellXfs'), 'xf').map(format => {
         const id = Number(format.attributes.numFmtId ?? 0)
-        const code = codes.get(format.attributes.numFmtId)
+        let style = compiled.get(id)
 
-        return { isDate: isDateFormat(id, code), code: code ?? BUILT_IN_FORMATS[id] }
+        if (!style) {
+            const declared = codes.get(format.attributes.numFmtId)
+            const code = declared ?? BUILT_IN_FORMATS[id]
+
+            style = (declared?.length ?? 0) > MAX_CODE_CHARS
+                ? { isDate: false }
+                : { isDate: isDateFormat(id, declared), format: code ? compileFormat(code) : undefined }
+            compiled.set(id, style)
+        }
+
+        return style
     })
 }
 
@@ -94,7 +106,7 @@ function cellValue (cell: XmlNode, shared: string[], styles: NumberStyle[], is19
 
     const exact = Number(value.toPrecision(15))
 
-    return (style?.code ? formatNumber(exact, style.code) : undefined) ?? String(exact)
+    return style?.format?.(exact) ?? String(exact)
 }
 
 export function readXlsx (zip: Zip, output: Output, maxPages: number): { pages: number; warnings: string[] } {
@@ -146,8 +158,8 @@ export function readXlsx (zip: Zip, output: Output, maxPages: number): { pages: 
         for (const [index, values] of rows.entries()) {
             if (output.full) break
 
-            output.push(tableRow(used.map(column => values.get(column) ?? '')), index ? '\n' : '\n\n')
-            if (!index) output.push(tableRow(used.map(() => '---')), '\n')
+            output.push(tableRow(used.map(column => values.get(column) ?? ''), output.limit), index ? '\n' : '\n\n')
+            if (!index) output.push(tableRow(used.map(() => '---'), output.limit), '\n')
         }
     }
 
