@@ -1,0 +1,6 @@
+export { extract } from './extract.js'
+export { AttachmentError, AttachmentErrorCode } from './errors.js'
+export { DEFAULT_LIMITS } from './limits.js'
+export { htmlToText } from './formats/html.js'
+export { AttachmentFormat } from './types.js'
+export type { AttachmentInput, ExtractOptions, Extraction } from './types.js'
