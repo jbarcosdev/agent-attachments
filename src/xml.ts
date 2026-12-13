@@ -60,8 +60,26 @@ export function parseXml (xml: string): XmlNode {
     return root
 }
 
+const INDEXED_FROM = 32
+const indexes = new WeakMap<XmlNode, Map<string, XmlNode>>()
+
+function indexOf (node: XmlNode): Map<string, XmlNode> {
+    let index = indexes.get(node)
+    if (index) return index
+
+    index = new Map()
+    for (const entry of node.children) {
+        if (!index.has(entry.name)) index.set(entry.name, entry)
+    }
+    indexes.set(node, index)
+
+    return index
+}
+
 export function child (node: XmlNode | undefined, name: string): XmlNode | undefined {
-    return node?.children.find(entry => entry.name === name)
+    if (!node) return undefined
+
+    return node.children.length < INDEXED_FROM ? node.children.find(entry => entry.name === name) : indexOf(node).get(name)
 }
 
 export function childrenOf (node: XmlNode | undefined, name: string): XmlNode[] {

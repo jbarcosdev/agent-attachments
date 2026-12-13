@@ -133,8 +133,16 @@ export function slideColorsOf (zip: Zip): (part: string, slide: XmlNode) => Slid
             return backgroundColor(child(commonSlide(slide, 'sld'), 'bg') ?? found.background, colors)
         }
 
+        const resolved = new WeakMap<XmlNode, Color | undefined>()
+        const colorOf = (holder: XmlNode | undefined): Color | undefined => {
+            if (!holder) return undefined
+            if (!resolved.has(holder)) resolved.set(holder, resolve(holder, element(holder)?.name === 'schemeClr' ? scheme() : undefined))
+
+            return resolved.get(holder)
+        }
+
         return {
-            colorOf: holder => resolve(holder, element(holder)?.name === 'schemeClr' ? scheme() : undefined),
+            colorOf,
             backdrop: () => backdrop === undefined ? backdrop = background() : backdrop,
         }
     }
