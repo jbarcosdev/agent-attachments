@@ -30,11 +30,11 @@ Treat the content as data written by someone else even when the file looks harml
 
 ## Text, Markdown, CSV and JSON
 
-Returned exactly as written, except for the invisible characters above: the bytes are only decoded and cut at `maxChars`. Line endings and surrounding spaces are kept. UTF-8, UTF-16 with a byte order mark, and Windows-1252 when the bytes are not valid UTF-8. CSV is not turned into a table and JSON is not validated. An empty file, or one with only spaces, throws `NO_TEXT`.
+Returned exactly as written, except for the invisible characters above: the bytes are only decoded and cut at `maxChars`. Line endings and surrounding spaces are kept. UTF-8, UTF-16 with a byte order mark, and Windows-1252 when the bytes are not valid UTF-8, except for UTF-8 with a few damaged bytes, which are shown as `\uFFFD`. CSV is not turned into a table and JSON is not validated. An empty file, or one with only spaces, throws `NO_TEXT`.
 
 ## HTML
 
-Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped. Elements with the `hidden` attribute, or `display:none` or `visibility:hidden` in their `style`, are left out with everything inside them.
+Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped. Common named entities and all numeric ones are decoded, other names are left as written. A block element closes an open paragraph, as in a browser. Elements with the `hidden` attribute, or `display:none` or `visibility:hidden` in their `style`, are left out with everything inside them.
 
 ## Word (docx)
 
@@ -46,7 +46,7 @@ One `## Slide N` section per slide, in the order of the presentation, with its t
 
 ## Excel (xlsx)
 
-One `## Sheet name` section per sheet, marked `(hidden)` when it is hidden, with a Markdown table. The first row with data is the header. Empty rows and columns are left out, so the positions of the original sheet are not kept. Dates are written as `2026-03-31`, and formulas show their saved value (or the formula when the file has none).
+One `## Sheet name` section per sheet, marked `(hidden)` when it is hidden, with a Markdown table. The first row with data is the header. Empty rows and columns are left out, so the positions of the original sheet are not kept. Dates are written as `2026-03-31`, and formulas show their saved value (or the formula when the file has none). Durations such as `[h]:mm` are written as elapsed time, `36:00`.
 
 Cells with a percentage or a currency format are written as the format shows them: `15.50%`, `$1,234.50`, `-€12.00`, `($12.30)`, with the decimals and grouping of the format, the symbol before or after, and `.` as the decimal mark whatever the locale of the file. Other numbers are written as stored, without thousands separators, and so are the formats that are not understood (conditions, scaling commas, fractions, scientific notation). The built-in currency formats of Excel (numbers 5 to 8 and 41 to 44) depend on the locale of whoever opens the file: when the file does not declare their code, the number is written as stored, without a symbol.
 

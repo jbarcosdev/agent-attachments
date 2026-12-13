@@ -2,6 +2,20 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.8
+
+### Fixed
+
+- HTML: a self closed `svg`, `object`, `canvas` or `head` no longer removes everything after it, nested `svg` is removed whole, and `<` or `>` inside a quoted attribute no longer leaks into the text.
+- HTML: a block element closes an open paragraph, so a hidden paragraph without its end tag no longer hides what follows.
+- Names such as `&constructor;` are left as written instead of inserting JavaScript source, and a `mimeType` such as `constructor` is ignored.
+- More named entities are decoded, and numeric ones from 128 to 159 follow Windows-1252.
+- A UTF-8 file with a few damaged bytes is no longer read as Windows-1252.
+- Excel durations are written as elapsed time instead of a date.
+- The non breaking hyphen of Word is kept as `-`.
+- `maxChars` no longer cuts a character in half.
+- A `timeoutMs` over 2147483647 no longer sets a 1 ms timer.
+
 ## 0.1.7
 
 ### Changed
