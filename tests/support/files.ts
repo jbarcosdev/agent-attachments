@@ -1,4 +1,4 @@
-import { deflateRawSync } from 'node:zlib'
+import { deflateRawSync, deflateSync } from 'node:zlib'
 
 export function zip (parts: Record<string, string>): Buffer {
     const locals: Buffer[] = []
@@ -38,6 +38,19 @@ export function zip (parts: Record<string, string>): Buffer {
     end.writeUInt32LE(offset, 16)
 
     return Buffer.concat([...locals, central, end])
+}
+
+export function flatePdf (content: Buffer): Buffer {
+    const stream = deflateSync(content, { level: 1 })
+    const objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>',
+    ]
+    const head = `%PDF-1.4\n${objects.map((object, index) => `${index + 1} 0 obj\n${object}\nendobj\n`).join('')}5 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n`
+
+    return Buffer.concat([Buffer.from(head), stream, Buffer.from('\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF')])
 }
 
 export function pdf (pages: string[][]): Buffer {

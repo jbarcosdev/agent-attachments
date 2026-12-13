@@ -34,7 +34,7 @@ Returned exactly as written, except for the invisible characters above: the byte
 
 ## HTML
 
-Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped. Common named entities and all numeric ones are decoded, other names are left as written. A block element closes an open paragraph, as in a browser. Elements with the `hidden` attribute, or `display:none` or `visibility:hidden` in their `style`, are left out with everything inside them.
+Readable text, see `extractHtml` in the [reference](reference.md). Line breaks of the source count as spaces, also inside `pre` and in a file without tags. A tag left open at the end of the file is dropped. Only `http` and `https` links are kept. Common named entities and all numeric ones are decoded, other names are left as written. A block element closes an open paragraph, as in a browser. Elements with the `hidden` attribute, or `display:none` or `visibility:hidden` in their `style`, are left out with everything inside them.
 
 ## Word (docx)
 

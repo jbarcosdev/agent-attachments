@@ -94,11 +94,30 @@ console.log(attachmentBlock('minutes.md', extraction))
 - Do not trust the name or the type sent by the browser for anything other than a hint.
 - A file can hold text that a person does not see, see [what is removed and what is not](formats.md#invisible-and-hidden-text).
 - Do not load images or follow links automatically when you show the answer of the model.
-- Parsing runs on the thread that calls it. Under load, call `extract` from a worker thread. `timeoutMs` only applies to PDF and cannot stop a single long operation.
+- PDF files are read in a worker thread with a memory limit, and `timeoutMs` stops it. The other formats are parsed on the thread that calls `extract`, with no time limit, so under load call it from a worker thread of your own.
+- Plan for the memory, see [Memory and time](#memory-and-time).
+- `content` is untrusted text that can hold HTML tags or Markdown links written by the author of the file. Do not render it as HTML, and only follow `http` and `https` links.
 - The extracted text can hold personal data. Store it with the same care as the file.
+
+## Memory and time
+
+A file can be small and still need a lot of memory, because it is compressed and its structure takes much more space than its bytes. Measured peaks of the whole process with the default limits:
+
+| File | Size | Peak memory |
+| --- | --- | --- |
+| docx with millions of empty elements | 19 KB | about 1 GB |
+| xlsx with more than a million cells | 35 KB | about 900 MB |
+| HTML of plain capital letters | 19 MB | about 1.9 GB |
+| PDF made to expand to hundreds of MB | under 4 MB | about 850 MB, then `TOO_LARGE` |
+
+The limits of the package do not bound the memory of the process. When people you do not trust can upload files:
+
+- Call `extract` for a few files at a time, not for every upload at once.
+- Lower `maxBytes` and `maxUncompressedBytes` to what your users need.
+- Read the files in a separate process or container with its own memory limit, so that running out of memory does not stop your server.
 
 ## Good to know
 
 - ESM and CommonJS both work.
-- The PDF engine is loaded on the first PDF, so apps that never receive one do not pay for it.
-- PDF.js sets `globalThis.pdfjsWorker` in Node. If your app also uses its own copy of `pdfjs-dist` in the same process, the two versions can clash.
+- The PDF engine is loaded only when a PDF arrives, in its own worker thread, so it does not clash with a copy of `pdfjs-dist` of your app. Each PDF starts a new worker.
+- If you bundle your app, keep this package external: it loads the worker and PDF.js from its own folder.

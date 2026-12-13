@@ -4,6 +4,14 @@ All notable changes to `agent-attachments` are written here, newest first. The f
 
 ## 0.1.8
 
+### Security
+
+- PDF files are read in a worker thread with limits of memory, so a PDF made to expand hugely throws `TOO_LARGE` instead of stopping the process, and `timeoutMs` now stops it.
+- A pptx with a large theme or list style no longer takes quadratic time.
+- HTML keeps only `http` and `https` links, which closes a way to write `javascript:` links.
+- A link of a Word file can no longer break out of its Markdown syntax.
+- Internal parser failures are reported as `AttachmentError`.
+
 ### Fixed
 
 - HTML: a self closed `svg`, `object`, `canvas` or `head` no longer removes everything after it, nested `svg` is removed whole, and `<` or `>` inside a quoted attribute no longer leaks into the text.

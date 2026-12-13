@@ -57,11 +57,13 @@ console.log(result.format === AttachmentFormat.HTML, result.content)
 | `maxUncompressedBytes` | 50000000 | `docx`, `pptx`, `xlsx` | throws `TOO_LARGE` |
 | `maxPages` | 500 | PDF, `pptx`, `xlsx` | reads the first ones, sets `truncated` and adds a warning |
 | `maxChars` | 2000000 | `content` | cuts it and sets `truncated` |
-| `timeoutMs` | 60000 | PDF | throws `TIMEOUT` |
+| `timeoutMs` | 60000 | PDF | stops the worker and throws `TIMEOUT` |
 
 `options` also takes `baseUrl`, a `string` used by HTML to resolve relative links.
 
 A zip with more than 10000 entries, or a part with more than 5000000 XML elements, is rejected with `TOO_LARGE`.
+
+A PDF is read in a worker thread limited to 512 MB of JavaScript heap and 128 MB per buffer, and over them the call throws `TOO_LARGE`. These two limits are fixed. None of the options bounds the memory of the process, see [Memory and time](integration-guide.md#memory-and-time).
 
 `DEFAULT_LIMITS` holds the values above.
 
