@@ -9,9 +9,22 @@ const WORKBOOK = 'xl/workbook.xml'
 const DAY_MS = 86_400_000
 const EPOCH_1900 = Date.UTC(1899, 11, 30)
 const EPOCH_1904 = Date.UTC(1904, 0, 1)
+const BUILT_IN_DURATIONS: Record<number, string> = { 46: '[h]:mm:ss' }
+
+enum DurationUnit {
+    HOURS = 'h',
+    MINUTES = 'm',
+    SECONDS = 's',
+}
+
+interface Duration {
+    unit: DurationUnit
+    hasSeconds: boolean
+}
 
 interface NumberStyle {
     isDate: boolean
+    duration?: Duration
     format?: NumberFormatter
 }
 
@@ -37,6 +50,26 @@ function isDateFormat (id: number, code?: string): boolean {
     return !bare.includes('%') && /[ymdhs]/i.test(bare.replace(/general/ig, ''))
 }
 
+function durationOf (code = ''): Duration | undefined {
+    const bare = code.replace(/"[^"]*"|\\./g, '').toLowerCase()
+    const unit = bare.match(/\[([hms])\1*\]/)?.[1] as DurationUnit | undefined
+
+    return unit && { unit, hasSeconds: bare.includes('s') }
+}
+
+function formatDuration (days: number, { unit, hasSeconds }: Duration): string {
+    const total = Math.round(Math.abs(days) * DAY_MS / 1000)
+    const sign = days < 0 && total ? '-' : ''
+    const pad = (value: number) => String(value).padStart(2, '0')
+
+    if (unit === DurationUnit.SECONDS) return `${sign}${total}`
+
+    const seconds = hasSeconds ? `:${pad(total % 60)}` : ''
+    if (unit === DurationUnit.MINUTES) return `${sign}${Math.floor(total / 60)}${seconds}`
+
+    return `${sign}${Math.floor(total / 3600)}:${pad(Math.floor(total / 60) % 60)}${seconds}`
+}
+
 function numberStyles (styles: XmlNode | undefined): NumberStyle[] {
     const root = child(styles, 'styleSheet')
     const codes = new Map(childrenOf(child(root, 'numFmts'), 'numFmt').map(entry => [entry.attributes.numFmtId, entry.attributes.formatCode]))
@@ -53,7 +86,7 @@ function numberStyles (styles: XmlNode | undefined): NumberStyle[] {
 
             style = (declared?.length ?? 0) > MAX_CODE_CHARS
                 ? { isDate: false }
-                : { isDate: isDateFormat(id, declared), format: code ? compileFormat(code) : undefined }
+                : { isDate: isDateFormat(id, declared), duration: durationOf(declared ?? BUILT_IN_DURATIONS[id]), format: code ? compileFormat(code) : undefined }
             compiled.set(id, style)
         }
 
@@ -102,6 +135,7 @@ function cellValue (cell: XmlNode, shared: string[], styles: NumberStyle[], is19
     if (!Number.isFinite(value)) return raw
 
     const style = styles[Number(cell.attributes.s ?? 0)]
+    if (style?.duration) return formatDuration(value, style.duration)
     if (style?.isDate) return formatDate(value, is1904)
 
     const exact = Number(value.toPrecision(15))

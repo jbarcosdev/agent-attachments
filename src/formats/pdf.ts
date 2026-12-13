@@ -5,6 +5,7 @@ import { Output, type Limits } from '../limits.js'
 import { AttachmentFormat, type Extraction } from '../types.js'
 
 const VENDOR = join(__dirname, '..', '..', 'vendor', 'pdfjs')
+const MAX_TIMER_MS = 2_147_483_647
 const RENDERING_WARNING = /^Warning: Cannot (load "@napi-rs\/canvas"|polyfill)/
 
 enum PdfException {
@@ -85,7 +86,7 @@ async function readPdf (data: Uint8Array, { maxPages, maxChars, timeoutMs }: Lim
     let timer: NodeJS.Timeout | undefined
 
     const timedOut = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new AttachmentError(AttachmentErrorCode.TIMEOUT, 'Reading the PDF took too long')), timeoutMs)
+        timer = setTimeout(() => reject(new AttachmentError(AttachmentErrorCode.TIMEOUT, 'Reading the PDF took too long')), Math.min(timeoutMs, MAX_TIMER_MS))
     })
 
     const readPages = async (): Promise<PdfText> => {

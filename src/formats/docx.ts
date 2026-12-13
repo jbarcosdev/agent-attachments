@@ -113,6 +113,7 @@ function inline (node: XmlNode, context: Context, around: Surroundings): string 
     if (SKIPPED.has(node.name)) return ''
     if (node.name === 't') return node.children.map(entry => entry.text).join('')
     if (node.name === 'tab') return '\t'
+    if (node.name === 'noBreakHyphen') return '-'
     if (node.name === 'br' || node.name === 'cr') return '\n'
 
     const inside = surroundingsOf(node, context, around)

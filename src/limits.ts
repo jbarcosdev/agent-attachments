@@ -24,6 +24,8 @@ export function resolveLimits (options: ExtractOptions = {}): Limits {
     return limits
 }
 
+const HIGH_SURROGATE = /[\uD800-\uDBFF]/
+
 export const HIDDEN_TEXT_WARNING = 'Hidden text was left out'
 
 export class Output {
@@ -55,7 +57,9 @@ export class Output {
         if (!visible) return
 
         const text = this.blocks.length ? separator + visible : visible
-        const room = this.maxChars - this.length
+        let room = this.maxChars - this.length
+
+        if (text.length > room && HIGH_SURROGATE.test(text.charAt(room - 1))) room--
 
         this.blocks.push(text.slice(0, room))
         this.length += Math.min(text.length, room)
