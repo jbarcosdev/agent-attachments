@@ -1,6 +1,6 @@
 {
     "name": "agent-attachments",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "description": "Turn files attached to AI agents and LLM apps into Markdown or plain text: PDF, Word, Excel, PowerPoint, HTML, CSV, JSON and text, with no runtime dependencies",
     "author": {
         "name": "Jose Barcos",
