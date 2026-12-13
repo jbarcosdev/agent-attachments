@@ -1,122 +1,43 @@
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { AttachmentError, AttachmentErrorCode } from '../errors.js'
 import { Output, type Limits } from '../limits.js'
 import { AttachmentFormat, type Extraction } from '../types.js'
+import type { PdfRequest, PdfResponse, PdfText } from './pdf-messages.js'
 
-const VENDOR = join(__dirname, '..', '..', 'vendor', 'pdfjs')
+const WORKER = join(__dirname, 'pdf-worker.js')
+const MAX_HEAP_MB = 512
 const MAX_TIMER_MS = 2_147_483_647
-const RENDERING_WARNING = /^Warning: Cannot (load "@napi-rs\/canvas"|polyfill)/
+const OUT_OF_MEMORY = 'ERR_WORKER_OUT_OF_MEMORY'
 
-enum PdfException {
-    PASSWORD = 'PasswordException',
+enum WorkerEvent {
+    MESSAGE = 'message',
+    ERROR = 'error',
+    EXIT = 'exit',
 }
 
-interface PdfPage {
-    number: number
-    text: string
-}
-
-interface PdfText {
-    pages: PdfPage[]
-    totalPages: number
-}
-
-let loading: Promise<any> | undefined
-
-async function importEngine (): Promise<any> {
-    const warn = console.warn
-
-    console.warn = (...args: unknown[]) => {
-        if (!RENDERING_WARNING.test(String(args[0]))) warn(...args)
-    }
-
-    try {
-        const engine = await import(pathToFileURL(join(VENDOR, 'pdf.min.mjs')).href)
-        engine.GlobalWorkerOptions.workerSrc = pathToFileURL(join(VENDOR, 'pdf.worker.min.mjs')).href
-
-        return engine
-    } finally {
-        console.warn = warn
-    }
-}
-
-const loadEngine = (): Promise<any> => loading ??= importEngine()
-
-function pageText (items: any[]): string {
-    let text = ''
-    let lastY: number | undefined
-    let lastHeight = 0
-
-    for (const item of items) {
-        if (typeof item.str !== 'string') continue
-
-        const y = item.transform[5]
-
-        if (item.str.trim()) {
-            const gap = lastY === undefined ? 0 : Math.abs(lastY - y)
-            const height = item.height || lastHeight
-
-            if (gap > height * 0.5 && !text.endsWith('\n')) text += '\n'
-            if (gap > height * 1.8 && !text.endsWith('\n\n')) text += '\n'
-
-            lastY = y
-            lastHeight = height
-        }
-
-        text += item.str
-        if (item.hasEOL && !text.endsWith('\n')) text += '\n'
-    }
-
-    return text.split('\n').map(line => line.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim()
-}
+const damaged = () => new AttachmentError(AttachmentErrorCode.CORRUPT, 'The PDF is damaged and could not be read')
 
 async function readPdf (data: Uint8Array, { maxPages, maxChars, timeoutMs }: Limits): Promise<PdfText> {
-    const engine = await loadEngine()
-    const task = engine.getDocument({
-        data: new Uint8Array(data),
-        cMapUrl: join(VENDOR, 'cmaps', '/'),
-        cMapPacked: true,
-        verbosity: 0,
-        disableFontFace: true,
-        useSystemFonts: false,
-        isEvalSupported: false,
+    const request: PdfRequest = { data: new Uint8Array(data), maxPages, maxChars }
+    const worker = new Worker(WORKER, {
+        workerData: request,
+        transferList: [request.data.buffer as ArrayBuffer],
+        resourceLimits: { maxOldGenerationSizeMb: MAX_HEAP_MB },
     })
-    const deadline = Date.now() + timeoutMs
     let timer: NodeJS.Timeout | undefined
 
-    const timedOut = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new AttachmentError(AttachmentErrorCode.TIMEOUT, 'Reading the PDF took too long')), Math.min(timeoutMs, MAX_TIMER_MS))
-    })
-
-    const readPages = async (): Promise<PdfText> => {
-        const document = await task.promise
-        const pages: PdfPage[] = []
-        let size = 0
-
-        for (let number = 1; number <= Math.min(document.numPages, maxPages) && size <= maxChars; number++) {
-            if (Date.now() > deadline) throw new AttachmentError(AttachmentErrorCode.TIMEOUT, 'Reading the PDF took too long')
-
-            const page = await document.getPage(number)
-            const text = pageText((await page.getTextContent()).items)
-
-            page.cleanup()
-            size += text.length
-            pages.push({ number, text })
-        }
-
-        return { pages, totalPages: document.numPages }
-    }
-
     try {
-        return await Promise.race([readPages(), timedOut])
-    } catch (error: any) {
-        if (error instanceof AttachmentError) throw error
-        if (error?.name === PdfException.PASSWORD) throw new AttachmentError(AttachmentErrorCode.ENCRYPTED, 'The PDF is password protected')
-        throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The PDF is damaged and could not be read')
+        return await new Promise<PdfText>((resolve, reject) => {
+            timer = setTimeout(() => reject(new AttachmentError(AttachmentErrorCode.TIMEOUT, 'Reading the PDF took too long')), Math.min(timeoutMs, MAX_TIMER_MS))
+
+            worker.once(WorkerEvent.MESSAGE, (response: PdfResponse) => 'code' in response ? reject(new AttachmentError(response.code, response.message)) : resolve(response))
+            worker.once(WorkerEvent.ERROR, (error: NodeJS.ErrnoException) => reject(error.code === OUT_OF_MEMORY ? new AttachmentError(AttachmentErrorCode.TOO_LARGE, 'The PDF needs too much memory') : damaged()))
+            worker.once(WorkerEvent.EXIT, () => reject(damaged()))
+        })
     } finally {
         clearTimeout(timer)
-        await task.destroy().catch(() => undefined)
+        await worker.terminate()
     }
 }
 
