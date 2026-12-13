@@ -9,6 +9,7 @@ const SELF_ENDING = new Set(['p', 'li', 'tr', 'td', 'th', 'dt', 'dd', 'option'])
 const LENGTH = /^(\d+(?:\.\d*)?|\.\d+)(px|pt|em|rem|%)?$/
 const MAX_VALUE_CHARS = 32
 const TINY_LIMITS: Record<string, number> = { '': 0, px: 2, pt: 2, em: 0.1, rem: 0.1, '%': 10 }
+const PARAGRAPH_CLOSERS = new Set(['address', 'article', 'aside', 'blockquote', 'details', 'div', 'dl', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'main', 'menu', 'nav', 'ol', 'pre', 'section', 'summary', 'table', 'ul'])
 const UNSET = new Set(['', 'none', 'inherit', 'initial', 'unset'])
 const DETACHED = new Set(['absolute', 'fixed'])
 
@@ -51,7 +52,7 @@ function readBackground (value: string, declared: Declared): void {
 }
 
 function readStyle (style: string, declared: Declared): void {
-    const declarations = stripBlocks(decodeEntities(style), '/*', '*/', '*/', false).split(';')
+    const declarations = stripBlocks(decodeEntities(style), '/*', '*/').split(';')
 
     for (const declaration of declarations) {
         const colon = declaration.indexOf(':')
@@ -150,6 +151,7 @@ export function removeHidden (html: string, hasStylesheet: boolean): { html: str
         }
 
         if (SELF_ENDING.has(name) && current().name === name) pop()
+        if (PARAGRAPH_CLOSERS.has(name) && counts.get('p')) while (pop().name !== 'p');
 
         const parent = current()
         const declared = declaredBy(name, attributes)

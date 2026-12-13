@@ -1,5 +1,5 @@
 import { decodeEntities } from '../entities.js'
-import { stripBlocks } from './strip-blocks.js'
+import { escapeQuotedBrackets, stripBlocks, stripElement } from './strip-blocks.js'
 import { removeHidden } from './hidden-html.js'
 
 const REMOVED_ELEMENTS = ['script', 'style', 'noscript', 'svg', 'head', 'template', 'iframe', 'object', 'canvas']
@@ -25,8 +25,9 @@ function absolute (href: string, baseUrl?: string): string | undefined {
 }
 
 export function htmlToText (html: string, baseUrl?: string, maxChars = Infinity): { text: string; hidden: boolean } {
-    let text = stripBlocks(html, '<!--', '-->', '-->', false)
-    for (const tag of REMOVED_ELEMENTS) text = stripBlocks(text, `<${tag}`, `</${tag}`, '>', true)
+    let text = stripBlocks(html, '<!--', '-->')
+    for (const tag of REMOVED_ELEMENTS) text = stripElement(text, tag)
+    text = escapeQuotedBrackets(text)
     const end = text.lastIndexOf('>') + 1
     const tail = text.slice(end).replace(/<[a-zA-Z\/!?][\s\S]*$/, '')
     text = `${text.slice(0, end).replace(/<[!?][^>]*>/g, '')}${tail}`.replace(/[\u0001-\u0003]/g, '').replace(/\s+/g, ' ')
