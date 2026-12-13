@@ -9,6 +9,7 @@ import { isInvisibleOn, type Backdrop } from '../color.js'
 const DOCUMENT = 'word/document.xml'
 const SKIPPED = new Set(['Fallback', 'del', 'moveFrom', 'instrText', 'delText', 'pPr', 'rPr'])
 const MAX_LINK_CHARS = 2048
+const LINK_BREAKERS = /[\s()<>\\]/g
 const GRAPHIC_CONTENT = new Set(['drawing', 'pict', 'object', 'AlternateContent'])
 const HEADER_PART = /^word\/header\d*\.xml$/
 
@@ -26,6 +27,8 @@ interface Surroundings {
     paragraph: Look
     fill?: Backdrop
 }
+
+const escapeTarget = (target: string): string => target.replace(LINK_BREAKERS, char => char === '(' ? '%28' : char === ')' ? '%29' : encodeURIComponent(char))
 
 const read = (zip: Zip, part: string): XmlNode | undefined => {
     const xml = zip.read(part)
@@ -130,7 +133,7 @@ function inline (node: XmlNode, context: Context, around: Surroundings): string 
         const link = context.links.get(relationshipId(node) ?? '')
         if (link?.external && link.target.length <= Math.min(MAX_LINK_CHARS, context.linkChars) && /^https?:/i.test(link.target) && text.trim()) {
             context.linkChars -= link.target.length
-            return `[${text}](${link.target})`
+            return `[${text}](${escapeTarget(link.target)})`
         }
     }
 

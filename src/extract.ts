@@ -21,6 +21,16 @@ const OFFICE_PARTS: Record<OfficeFormat, string> = {
 
 const unsupported = (format: AttachmentFormat) => new AttachmentError(AttachmentErrorCode.UNSUPPORTED, `The file is not a ${format} file`)
 
+function guard (read: () => Extraction): Extraction {
+    try {
+        return read()
+    } catch (error) {
+        if (error instanceof AttachmentError) throw error
+        if (error instanceof RangeError) throw new AttachmentError(AttachmentErrorCode.TOO_LARGE, 'The file is too large to read')
+        throw new AttachmentError(AttachmentErrorCode.CORRUPT, 'The file could not be read')
+    }
+}
+
 function open (data: Uint8Array, options?: ExtractOptions): Limits {
     const limits = resolveLimits(options)
 
@@ -73,7 +83,7 @@ function extractOffice (data: Uint8Array, format: OfficeFormat, options?: Extrac
     const zip = new Zip(data, limits.maxUncompressedBytes)
     if (!zip.has(OFFICE_PARTS[format])) throw unsupported(format)
 
-    return officeExtraction(zip, format, limits)
+    return guard(() => officeExtraction(zip, format, limits))
 }
 
 export async function extractHtml (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
@@ -82,7 +92,7 @@ export async function extractHtml (data: Uint8Array, options?: ExtractOptions): 
     if (isZip(data) || startsAsPdf(data)) throw unsupported(AttachmentFormat.HTML)
     assertNotBinary(data)
 
-    return textExtraction(decodeText(data), AttachmentFormat.HTML, limits, options?.baseUrl)
+    return guard(() => textExtraction(decodeText(data), AttachmentFormat.HTML, limits, options?.baseUrl))
 }
 
 export async function extractDocx (data: Uint8Array, options?: ExtractOptions): Promise<Extraction> {
@@ -113,13 +123,15 @@ export async function extract (input: AttachmentInput, options?: ExtractOptions)
         const format = (Object.keys(OFFICE_PARTS) as OfficeFormat[]).find(candidate => zip.has(OFFICE_PARTS[candidate]))
         if (!format) throw new AttachmentError(AttachmentErrorCode.UNSUPPORTED, 'Only docx, xlsx and pptx are supported among zip based files')
 
-        return officeExtraction(zip, format, limits)
+        return guard(() => officeExtraction(zip, format, limits))
     }
 
     if (isPdf(input)) return pdfExtraction(data, limits)
 
     assertNotBinary(data)
 
-    const text = decodeText(data)
-    return textExtraction(text, textFormat(input, text), limits, options?.baseUrl)
+    return guard(() => {
+        const text = decodeText(data)
+        return textExtraction(text, textFormat(input, text), limits, options?.baseUrl)
+    })
 }

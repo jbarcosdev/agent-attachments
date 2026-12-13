@@ -2,6 +2,7 @@ import { decodeEntities } from '../entities.js'
 import { escapeQuotedBrackets, stripBlocks, stripElement } from './strip-blocks.js'
 import { removeHidden } from './hidden-html.js'
 
+const LINK_PROTOCOLS = new Set(['http:', 'https:'])
 const REMOVED_ELEMENTS = ['script', 'style', 'noscript', 'svg', 'head', 'template', 'iframe', 'object', 'canvas']
 
 const STYLESHEET = /<style\b|\brel\s*=\s*["']?stylesheet/i
@@ -15,10 +16,12 @@ const LINE_TAGS = new Set(['div', 'section', 'article', 'aside', 'header', 'foot
 
 function absolute (href: string, baseUrl?: string): string | undefined {
     const value = decodeEntities(href.trim())
-    if (!value || value.startsWith('#') || /^(javascript|mailto|tel|data):/i.test(value)) return undefined
+    if (!value || value.startsWith('#')) return undefined
 
     try {
-        return new URL(value, baseUrl).href
+        const url = new URL(value, baseUrl)
+
+        return LINK_PROTOCOLS.has(url.protocol) ? url.href : undefined
     } catch {
         return undefined
     }
