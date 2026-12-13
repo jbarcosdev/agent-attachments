@@ -42,7 +42,7 @@ The format is decided like this:
 ```ts
 import { AttachmentFormat, extract } from 'agent-attachments'
 
-const result = await extract({ data: Buffer.from('<h1>Plan anual</h1><p>Ingresos y gastos</p>'), name: 'plan.html' })
+const result = await extract({ data: Buffer.from('<h1>Annual plan</h1><p>Income and expenses</p>'), name: 'plan.html' })
 
 console.log(result.format === AttachmentFormat.HTML, result.content)
 ```
@@ -68,7 +68,7 @@ A zip with more than 10000 entries, or a part with more than 5000000 XML element
 ```ts
 import { DEFAULT_LIMITS, extract } from 'agent-attachments'
 
-await extract({ data: Buffer.from('hola') }, { maxBytes: DEFAULT_LIMITS.maxBytes / 4 })
+await extract({ data: Buffer.from('hello') }, { maxBytes: DEFAULT_LIMITS.maxBytes / 4 })
 console.log(DEFAULT_LIMITS)
 ```
 
@@ -107,7 +107,7 @@ Text, Markdown, CSV and JSON need no conversion: read them with `extract`, which
 import { readFile } from 'node:fs/promises'
 import { extractPdf } from 'agent-attachments'
 
-const { content, pages, warnings } = await extractPdf(await readFile('cotizacion-lumbre-norte.pdf'), { maxPages: 20 })
+const { content, pages, warnings } = await extractPdf(await readFile('quote-harbor-peak.pdf'), { maxPages: 20 })
 
 console.log(pages, warnings, content.slice(0, 80))
 ```
@@ -117,7 +117,7 @@ console.log(pages, warnings, content.slice(0, 80))
 ```ts
 import { extractHtml } from 'agent-attachments'
 
-const html = Buffer.from('<h2>Precios</h2><ul><li><a href="/planes">Planes</a></li></ul>')
+const html = Buffer.from('<h2>Pricing</h2><ul><li><a href="/plans">Plans</a></li></ul>')
 
 console.log((await extractHtml(html, { baseUrl: 'https://openloopsai.co' })).content)
 ```

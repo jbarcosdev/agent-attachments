@@ -2,6 +2,12 @@
 
 All notable changes to `agent-attachments` are written here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com) and the versions follow [semantic versioning](https://semver.org).
 
+## 0.1.7
+
+### Changed
+
+- The examples of the README and the documentation are written in English. The code is the same as in 0.1.6.
+
 ## 0.1.6
 
 ### Changed

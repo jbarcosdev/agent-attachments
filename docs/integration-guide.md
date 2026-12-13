@@ -52,8 +52,8 @@ async function readUploads (uploads: Upload[]) {
 }
 
 const { read, failed } = await readUploads([
-    { name: 'gastos.csv', data: Buffer.from('concepto,monto\nhosting,120') },
-    { name: 'foto.jpg', data: Buffer.from([0xff, 0xd8, 0xff]) },
+    { name: 'expenses.csv', data: Buffer.from('item,amount\nhosting,120') },
+    { name: 'photo.jpg', data: Buffer.from([0xff, 0xd8, 0xff]) },
 ])
 
 console.log(read.map(file => file.name), failed)
@@ -82,9 +82,9 @@ function attachmentBlock (name: string, { format, content, truncated, warnings }
     ].join('\n')
 }
 
-const extraction = await extract({ data: Buffer.from('# Acta\n\nSe aprueba el presupuesto.'), name: 'acta.md' })
+const extraction = await extract({ data: Buffer.from('# Minutes\n\nThe budget is approved.'), name: 'minutes.md' })
 
-console.log(attachmentBlock('acta.md', extraction))
+console.log(attachmentBlock('minutes.md', extraction))
 ```
 
 ## Security checklist

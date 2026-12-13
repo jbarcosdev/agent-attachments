@@ -18,8 +18,8 @@ or `yarn add agent-attachments`. Requires Node 24 or later. TypeScript types are
 import { readFile } from 'node:fs/promises'
 import { extract } from 'agent-attachments'
 
-const data = await readFile('cotizacion-lumbre-norte.pdf')
-const { format, content, pages, truncated, warnings } = await extract({ data, name: 'cotizacion-lumbre-norte.pdf' })
+const data = await readFile('quote-harbor-peak.pdf')
+const { format, content, pages, truncated, warnings } = await extract({ data, name: 'quote-harbor-peak.pdf' })
 
 console.log(format, pages, truncated, warnings)
 console.log(content)
@@ -34,7 +34,7 @@ The formats that need a conversion have their own function, with the same signat
 ```ts
 import { extractHtml } from 'agent-attachments'
 
-const page = Buffer.from('<h2>Precios</h2><p><a href="/planes">Planes</a></p>')
+const page = Buffer.from('<h2>Pricing</h2><p><a href="/plans">Plans</a></p>')
 const { content } = await extractHtml(page, { baseUrl: 'https://openloopsai.co' })
 
 console.log(content)
@@ -48,7 +48,7 @@ import { AttachmentError, AttachmentErrorCode, extract } from 'agent-attachments
 const data = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 
 try {
-    await extract({ data, name: 'recibo.png' })
+    await extract({ data, name: 'receipt.png' })
 } catch (error) {
     if (!(error instanceof AttachmentError)) throw error
 
@@ -61,8 +61,8 @@ try {
 ```ts
 import { extract } from 'agent-attachments'
 
-const data = Buffer.from('mes,ventas\nenero,1200\nfebrero,1350')
-const { content, truncated } = await extract({ data, name: 'ventas.csv' }, { maxBytes: 5_000_000, maxChars: 10 })
+const data = Buffer.from('month,sales\nJanuary,1200\nFebruary,1350')
+const { content, truncated } = await extract({ data, name: 'sales.csv' }, { maxBytes: 5_000_000, maxChars: 10 })
 
 console.log(truncated, content)
 ```
