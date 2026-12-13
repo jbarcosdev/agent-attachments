@@ -50,7 +50,9 @@ export function assertNotBinary (data: Uint8Array): void {
 }
 
 export function textFormat ({ name, mimeType }: AttachmentInput, text: string): AttachmentFormat {
+    const type = mimeType?.split(';')[0].trim().toLowerCase() ?? ''
+
     return BY_EXTENSION[extname(name ?? '').toLowerCase()]
-        ?? BY_MIME_TYPE[mimeType?.split(';')[0].trim().toLowerCase() ?? '']
+        ?? (Object.hasOwn(BY_MIME_TYPE, type) ? BY_MIME_TYPE[type] : undefined)
         ?? (/^\s*<(!doctype html|html)[\s>]/i.test(text) ? AttachmentFormat.HTML : AttachmentFormat.TEXT)
 }
